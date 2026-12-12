@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lawnwatch · MC 模型复原</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07120f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23081210'/%3E%3Crect x='2' y='10' width='4' height='4' fill='%237ab648'/%3E%3Crect x='10' y='2' width='4' height='4' fill='%237ab648'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%237ab648'/%3E%3Crect x='10' y='10' width='4' height='4' fill='%237ab648'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#07120f; --bg2:#0b1a15; --panel:rgba(8,18,14,.92); --line:#22362a;
+    --cream:#f2ead6; --dim:#9dab93; --amber:#e8b04a; --green:#9fd08a; --red:#e0644c;
+    --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--cream);font-family:var(--mono);overflow:hidden}
+  body{background:
+    radial-gradient(80% 70% at 70% 35%,#0d211a 0%,#07120f 55%,#040b08 100%);
+    -webkit-font-smoothing:antialiased}
+  #app{display:flex;height:100%;width:100%}
+  /* ---------- sidebar ---------- */
+  #side{width:296px;flex:0 0 296px;display:flex;flex-direction:column;min-height:0;
+    background:linear-gradient(180deg,rgba(10,23,18,.96),rgba(6,14,11,.98));
+    border-right:1px solid var(--line);position:relative;z-index:5}
+  #side::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.05;
+    background-image:linear-gradient(rgba(255,255,255,.6) 1px,transparent 1px);
+    background-size:100% 4px}
+  .brand{padding:22px 20px 14px}
+  .eyebrow{font-size:9px;letter-spacing:.28em;color:var(--amber);text-transform:uppercase;opacity:.9}
+  .brand h1{margin:8px 0 4px;font-size:22px;letter-spacing:.04em;font-weight:700}
+  .brand p{margin:0;font-size:10.5px;line-height:1.6;color:var(--dim)}
+  .stats{display:flex;gap:14px;margin-top:14px}
+  .stats div{display:flex;flex-direction:column;gap:2px}
+  .stats b{font-size:16px;color:var(--cream);font-weight:600}
+  .stats span{font-size:9px;letter-spacing:.12em;color:var(--dim)}
+  .searchwrap{margin:8px 16px 8px;position:relative}
+  #q{width:100%;background:#071310;border:1px solid var(--line);color:var(--cream);
+    padding:9px 28px 9px 11px;font:11px var(--mono);letter-spacing:.04em;outline:none;border-radius:3px}
+  #q::placeholder{color:#5f715f}
+  #q:focus{border-color:#3d5b46;box-shadow:0 0 0 2px rgba(159,208,138,.06)}
+  #clear{position:absolute;right:4px;top:4px;width:24px;height:24px;border:0;background:none;color:var(--dim);font-size:15px;cursor:pointer}
+  #clear:hover{color:var(--cream)}
+  #list{flex:1;overflow:auto;padding:2px 10px 12px;scrollbar-width:thin;scrollbar-color:#243a2c transparent}
+  #list::-webkit-scrollbar{width:7px}
+  #list::-webkit-scrollbar-thumb{background:#243a2c;border-radius:4px}
+  .item{display:flex;align-items:center;gap:9px;width:100%;padding:6px 9px;border:1px solid transparent;
+    background:none;color:#d6d3bf;font:11px var(--mono);text-align:left;cursor:pointer;border-radius:3px;line-height:1.3}
+  .item .no{font-size:9px;color:#5a6b59;min-width:18px;text-align:right;letter-spacing:.02em}
+  .item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .pc{font-size:9px;color:#6f816c}
+  .item:hover{background:#0e2118;color:var(--cream)}
+  .item.on{background:linear-gradient(90deg,rgba(232,176,74,.13),rgba(232,176,74,.03));border-color:#4a3d23;color:#ffe7ad}
+  .item.on .no{color:var(--amber)}
+  .item.on .pc{color:#c3a56a}
+  .sidefoot{padding:10px 18px 16px;border-top:1px solid var(--line);font-size:9.5px;line-height:1.7;color:#71836f}
+  .sidefoot a{color:var(--amber);text-decoration:none}
+  .sidefoot a:hover{text-decoration:underline}
+  /* ---------- viewport ---------- */
+  #view{position:relative;flex:1;min-width:0;overflow:hidden}
+  #gl{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+  #gl.drag{cursor:grabbing}
+  #gl.pick{cursor:pointer}
+  #vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(130% 100% at 50% 45%,transparent 55%,rgba(2,7,5,.55) 100%)}
+  #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .tag{position:absolute;transform:translate(-50%,-100%);font-size:10px;line-height:1;
+    padding:4px 7px 5px;border:1px solid rgba(55,84,64,.9);border-radius:2px;
+    background:rgba(5,13,9,.82);color:#dfe0cb;white-space:nowrap;letter-spacing:.02em;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);transition:opacity .18s;pointer-events:none}
+  .tag .pc{color:#7f9278;margin-left:5px;font-size:8.5px}
+  .tag.focus{border-color:#8a6a2f;color:#ffe7ad}
+  #topbar{position:absolute;top:16px;right:18px;display:flex;gap:7px;align-items:center;z-index:3}
+  .btn{font:10px var(--mono);letter-spacing:.08em;color:#cfd4bd;background:rgba(7,19,14,.82);
+    border:1px solid #2a4132;padding:8px 11px;border-radius:3px;cursor:pointer;text-decoration:none;
+    backdrop-filter:blur(4px);transition:.15s;white-space:nowrap}
+  .btn:hover{color:#fff2cc;border-color:#4a684f;background:rgba(12,30,22,.9)}
+  .btn.on{color:#16210f;background:var(--green);border-color:var(--green)}
+  .btn.amber{color:var(--amber)}
+  #titlecard{position:absolute;left:24px;bottom:26px;max-width:430px;z-index:3;
+    padding:14px 16px 13px;border:1px solid #2c4635;border-left:3px solid var(--amber);
+    background:linear-gradient(180deg,rgba(8,19,14,.94),rgba(6,14,10,.88));border-radius:3px;
+    backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.35);transition:opacity .2s,transform .2s}
+  #titlecard.hide{opacity:0;transform:translateY(6px);pointer-events:none}
+  #titlecard h2{margin:6px 0 3px;font-size:24px;letter-spacing:.02em;font-weight:600}
+  #titlecard .meta{font-size:10px;color:var(--dim);letter-spacing:.05em}
+  #titlecard .meta b{color:var(--green);font-weight:500}
+  #types{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;max-height:52px;overflow:hidden}
+  .chip{font-size:8.5px;color:#c7cfb4;border:1px solid #2b4434;padding:2px 5px;border-radius:2px;background:#0a1912;white-space:nowrap}
+  .chip.n{color:#91a58a}
+  #hint{position:absolute;right:20px;bottom:14px;font-size:9px;color:#5f7360;letter-spacing:.04em;z-index:2;text-align:right;line-height:1.7}
+  #loader{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+    background:var(--bg);z-index:10;color:var(--amber);font-size:12px;letter-spacing:.24em;transition:opacity .4s}
+  #loader small{color:#75856c;letter-spacing:.06em;font-size:10px}
+  #loader.gone{opacity:0;pointer-events:none}
+  #fatal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;
+    background:#07120f;color:#e0644c;padding:30px;font-size:12px;line-height:1.8;z-index:20}
+  #menu{display:none}
+  @media (max-width:820px){
+    #side{position:absolute;left:0;top:0;bottom:0;width:270px;flex-basis:270px;transform:translateX(-102%);
+      transition:transform .25s;box-shadow:20px 0 50px rgba(0,0,0,.45)}
+    #side.open{transform:none}
+    #topbar{left:14px;right:14px;justify-content:flex-end}
+    #titlecard{left:14px;right:14px;max-width:none;bottom:52px}
+    #hint{display:none}
+    #menu{display:inline-block}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <div class="eyebrow">Lawnwatch · Model Archive</div>
+      <h1>MC 模型复原</h1>
+      <p>pvzData.yml 里的 BDEngine item display 数据，重新在网页里拼回模型。</p>
+      <div class="stats">
+        <div><b id="stModels">–</b><span>模型</span></div>
+        <div><b id="stParts">–</b><span>部件</span></div>
+        <div><b id="stHeads">–</b><span>皮肤</span></div>
+      </div>
+    </div>
+    <div class="searchwrap">
+      <input id="q" placeholder="搜索模型 / 部件…" autocomplete="off" spellcheck="false">
+      <button id="clear" title="清空">×</button>
+    </div>
+    <div id="list"></div>
+    <div class="sidefoot">
+      数据源 <b>pvzData.yml</b> · 54 个 BDEngine 模型<br>方块按平均色近似 · 头贴图原样复原<br>
+      鼠标拖拽旋转 · 滚轮缩放 · 右键平移<br>
+      <a href="index.html">◀ 回到 Lawnwatch 游戏</a>
+    </div>
+  </aside>
+  <main id="view">
+    <canvas id="gl"></canvas>
+    <div id="vignette"></div>
+    <div id="labels"></div>
+    <div id="topbar">
+      <button class="btn" id="menu">☰ 模型</button>
+      <button class="btn" id="names">名称</button>
+      <button class="btn" id="overview">全景</button>
+      <button class="btn" id="spin">自动旋转</button>
+      <a class="btn amber" href="index.html">打开游戏 ↗</a>
+    </div>
+    <div id="titlecard" class="hide">
+      <div class="eyebrow">BDEngine Model</div>
+      <h2 id="tName">–</h2>
+      <div class="meta" id="tMeta"></div>
+      <div id="types"></div>
+    </div>
+    <div id="hint">拖拽旋转 · 滚轮缩放 · 右键 / Shift 平移<br>点击模型聚焦 · Esc 返回全景 · F 复位</div>
+    <div id="loader">正在重建模型…<small>pvzData.yml → item displays</small></div>
+    <div id="fatal"></div>
+  </main>
+</div>
+<script>/*__THREE__*/</script>
+<script>/*__DATA__*/</script>
+<script>/*__BUILDER__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

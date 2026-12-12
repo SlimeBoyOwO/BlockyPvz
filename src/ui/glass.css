@@ -1,0 +1,273 @@
+/*
+ * Ported from LingChat's glass-stage design language
+ * (src/assets/styles/glass-stage.css). Plain CSS instead of Tailwind, same
+ * tokens and atoms: a full-screen transparent stage laid over the blurred
+ * scene, with hairline rules and translucent slips for groups of controls.
+ */
+
+.glass-stage {
+  color-scheme: dark;
+  --slip: rgba(255, 255, 255, 0.07);
+  --ink: #f5f2ec;
+  --muted: rgba(255, 255, 255, 0.64);
+  --rule: rgba(255, 255, 255, 0.14);
+  --track: rgba(255, 255, 255, 0.15);
+  --thumb: rgba(255, 255, 255, 0.25);
+  --earned: #ebcb88;
+  --stage-accent: var(--accent-color, #e8b04a);
+  --stage-on-accent: var(--accent-on, #1d2029);
+}
+
+.glass-stage,
+.glass-stage * {
+  box-sizing: border-box;
+}
+
+.stage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.75);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.stage-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.stage-btn:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.stage-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--stage-on-accent);
+  background: var(--stage-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.stage-btn-primary:hover {
+  filter: brightness(1.1);
+}
+
+.stage-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.stage-btn-primary:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.stage-btn:focus-visible,
+.stage-btn-primary:focus-visible,
+.stage-icon-btn:focus-visible,
+.stage-nav-item:focus-visible,
+.stage-chip:focus-visible,
+.stage-segment > button:focus-visible {
+  outline: 2px solid var(--stage-accent);
+  outline-offset: 2px;
+}
+
+.stage-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.stage-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+
+.stage-card {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--slip);
+}
+
+.stage-card-link {
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.stage-card-link:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.stage-field {
+  width: 100%;
+  padding: 10px 14px;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.05);
+  font: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+  transition: border-color 0.15s;
+}
+
+.stage-field::placeholder {
+  color: var(--muted);
+}
+
+.stage-field:focus {
+  border-color: var(--stage-accent);
+}
+
+.stage-field:disabled {
+  opacity: 0.5;
+}
+
+.stage-field option {
+  background: #222532;
+}
+
+.stage-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--muted);
+  text-align: left;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.stage-nav-item:hover {
+  color: var(--ink);
+}
+
+.stage-nav-item[aria-current="page"] {
+  color: var(--stage-accent);
+  border-left-color: var(--stage-accent);
+  background: var(--slip);
+  font-weight: 600;
+}
+
+.stage-list {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--slip);
+}
+
+.stage-list > * + * {
+  border-top: 1px solid var(--rule);
+}
+
+.stage-caption {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.stage-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+
+.stage-chip:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.stage-chip[aria-pressed="true"] {
+  color: var(--stage-accent);
+  border-color: var(--stage-accent);
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 600;
+}
+
+.stage-segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.stage-segment > button {
+  padding: 6px 12px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.stage-segment > button:hover {
+  color: var(--ink);
+}
+
+.stage-segment > button:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.stage-segment > button[aria-pressed="true"] {
+  color: var(--stage-on-accent);
+  background: var(--stage-accent);
+  font-weight: 600;
+}

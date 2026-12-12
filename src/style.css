@@ -1,0 +1,58 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #07120f;
+  color: #f2ead6;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#gl,
+#hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#gl {
+  touch-action: none;
+}
+
+#hud {
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+#menu-root {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+#load {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  text-align: center;
+  color: #f2ead6;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  background: radial-gradient(70% 60% at 50% 40%, #10251b 0%, #07120f 70%);
+  z-index: 30;
+}
+
+#load b {
+  color: #e8b04a;
+  font-size: 18px;
+  letter-spacing: 0.32em;
+}

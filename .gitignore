@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.shots/
+tools/__pycache__/
+tools/.cache/
+*.log

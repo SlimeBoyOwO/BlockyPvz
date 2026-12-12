@@ -1,0 +1,938 @@
+
+const PX = (() => {
+  const LINE = 9, CAP = 7, GAP = 1;
+  const SRC = {
+    '0': '.###./#...#/#..##/#.#.#/##..#/#...#/.###.',
+    '1': '..#../.##../..#../..#../..#../..#../.###.',
+    '2': '.###./#...#/....#/...#./..#../.#.../#####',
+    '3': '.###./#...#/....#/..##./....#/#...#/.###.',
+    '4': '...#./..##./.#.#./#..#./#####/...#./...#.',
+    '5': '#####/#..../####./....#/....#/#...#/.###.',
+    '6': '..##./.#.../#..../####./#...#/#...#/.###.',
+    '7': '#####/....#/...#./..#../..#../..#../..#..',
+    '8': '.###./#...#/#...#/.###./#...#/#...#/.###.',
+    '9': '.###./#...#/#...#/.####/....#/...#./.##..',
+    'A': '.###./#...#/#...#/#####/#...#/#...#/#...#',
+    'B': '####./#...#/#...#/####./#...#/#...#/####.',
+    'C': '.###./#...#/#..../#..../#..../#...#/.###.',
+    'D': '####./#...#/#...#/#...#/#...#/#...#/####.',
+    'E': '#####/#..../#..../####./#..../#..../#####',
+    'F': '#####/#..../#..../####./#..../#..../#....',
+    'G': '.###./#...#/#..../#.###/#...#/#...#/.###.',
+    'H': '#...#/#...#/#...#/#####/#...#/#...#/#...#',
+    'I': '###/.#./.#./.#./.#./.#./###',
+    'J': '...#/...#/...#/...#/...#/#..#/.##.',
+    'K': '#...#/#..#./#.#../##.../#.#../#..#./#...#',
+    'L': '#.../#.../#.../#.../#.../#.../####',
+    'M': '#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#',
+    'N': '#...#/#...#/##..#/#.#.#/#..##/#...#/#...#',
+    'O': '.###./#...#/#...#/#...#/#...#/#...#/.###.',
+    'P': '####./#...#/#...#/####./#..../#..../#....',
+    'Q': '.###./#...#/#...#/#...#/#.#.#/#..#./.##.#',
+    'R': '####./#...#/#...#/####./#.#../#..#./#...#',
+    'S': '.###./#...#/#..../.###./....#/#...#/.###.',
+    'T': '#####/..#../..#../..#../..#../..#../..#..',
+    'U': '#...#/#...#/#...#/#...#/#...#/#...#/.###.',
+    'V': '#...#/#...#/#...#/#...#/#...#/.#.#./..#..',
+    'W': '#...#/#...#/#...#/#.#.#/#.#.#/#.#.#/.#.#.',
+    'X': '#...#/#...#/.#.#./..#../.#.#./#...#/#...#',
+    'Y': '#...#/#...#/.#.#./..#../..#../..#../..#..',
+    'Z': '#####/....#/...#./..#../.#.../#..../#####',
+    ':': '2:#/././#', '.': '6:#', ',': '5:.#/.#/#.', '-': '3:###', '/': '..#/..#/.#./.#./.#./#../#..',
+    '!': '#/#/#/#/#/./#', '?': '.###./#...#/....#/...#./..#../...../..#..',
+    '·': '3:#', '×': '3:#.#/.#./#.#', '+': '2:.#./###/.#.', '=': '2:###/.../###',
+  };
+  const glyphs = {};
+  function parse(def) {
+    let off = 0, s = def;
+    if (s.length > 1 && s[1] === ':' && s[0] >= '0' && s[0] <= '9') { off = +s[0]; s = s.slice(2); }
+    const rows = s.split('/'); let w = 0;
+    for (const r of rows) if (r.length > w) w = r.length;
+    const bits = new Uint8Array(LINE);
+    for (let i = 0; i < rows.length && off + i < LINE; i++) {
+      const r = rows[i]; let b = 0;
+      for (let x = 0; x < r.length; x++) if (r[x] === '#') b |= 1 << x;
+      bits[off + i] = b;
+    }
+    return { w, bits };
+  }
+  function glyph(ch) {
+    if (ch === ' ') return { w: 3, bits: new Uint8Array(LINE) };
+    let g = glyphs[ch];
+    if (!g) g = glyphs[ch] = parse(SRC[ch] || '1:####/#..#/#..#/#..#/#..#/####');
+    return g;
+  }
+  function measure(str) { let w = 0; for (const ch of String(str).toUpperCase()) w += glyph(ch).w + GAP; return Math.max(0, w - GAP); }
+  const cache = new Map();
+  function draw(ctx, str, x, y, s, color, o = {}) {
+    str = String(str).toUpperCase(); color = color || '#f2ead6';
+    const shadow = o.shadow || null;
+    const key = str + '|' + color + '|' + s + '|' + (shadow || '');
+    let cv = cache.get(key);
+    if (!cv) {
+      const w = measure(str), h = CAP, pad = shadow ? 1 : 0;
+      cv = document.createElement('canvas'); cv.width = Math.max(1, (w + pad) * s); cv.height = Math.max(1, (h + pad) * s);
+      const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+      const paint = (col, ox, oy) => {
+        let cx = 0; c.fillStyle = col;
+        for (const ch of str) {
+          const g = glyph(ch);
+          for (let row = 0; row < h; row++) {
+            const bits = g.bits[row]; if (!bits) continue;
+            for (let col = 0; col < g.w; col++) if (bits & (1 << col)) c.fillRect((cx + col + ox) * s, (row + oy) * s, s, s);
+          }
+          cx += g.w + GAP;
+        }
+      };
+      if (shadow) paint(shadow, 1, 1);
+      paint(color, 0, 0);
+      cv._w = w * s; cv._h = h * s;
+      if (cache.size > 220) cache.clear();
+      cache.set(key, cv);
+    }
+    const w = cv._w;
+    let dx = x; if (o.align === 'center') dx = x - w / 2; else if (o.align === 'right') dx = x - w;
+    const a = o.alpha === undefined ? 1 : o.alpha;
+    if (a !== 1) ctx.globalAlpha = a;
+    ctx.drawImage(cv, Math.round(dx), Math.round(y));
+    if (a !== 1) ctx.globalAlpha = 1;
+  }
+  return { draw, width: measure };
+})();
+
+// Three seed pages, all always available: the sunlit garden, the mushroom
+// patch and the Egypt loadout.  The level only chooses which page opens.
+const CARD_PAGES = [
+  { label: 'DAY', kinds: ['pea', 'sun', 'wall', 'potato', 'ice', 'cherry', 'repeater', 'snowpea', 'chomp'] },
+  { label: 'NIGHT', kinds: ['sunshroom', 'puff', 'fume', 'scare', 'sweet', 'hypno', 'icebomb', 'doom', 'gravebuster'] },
+  { label: 'EGYPT', kinds: ['sun', 'wall', 'potato', 'ice', 'bonk', 'cabbage', 'kernel', 'melon', 'gatling'] },
+];
+function deck() { return CARD_PAGES[G.cardPage || 0].kinds; }
+function pageName() { return CARD_PAGES[G.cardPage || 0].label; }
+
+var UI_READY = false;
+const UI = (() => {
+  const U = {
+    ctx: null, s: 3, sunRect: null, cards: [], waveRect: null, restartRect: null, nextRect: null, levelRect: null, pageRect: null, sunTarget: { x: 0, y: 0 },
+    msg: null, coins: [], bump: 0, deny: 0, hintT: 15, hoverCard: -1, hoverSun: null, hoverCell: null, hoverShovel: false,
+    hoverNext: false, hoverLevel: false, hoverPage: false,
+    mx: -1, my: -1, inside: false, touch: false, press: null, overT: 0, cursor: '',
+    ptrs: new Map(), pinch: null, keys: new Set(), viewBtns: null, hoverView: -1,
+    flash: {}, wasCool: {}, bankRect: null,
+  };
+  const COLR = { bd: '#695a3b', bdHi: '#e8b04a', bg: 'rgba(8,14,11,.9)', bg2: 'rgba(22,31,24,.94)', tx: '#f2ead6', dim: '#a9ac91', amber: '#e8b04a', green: '#9fd08a', red: '#e0644c', dark: '#08100c', sun: '#ffcf4a' };
+  // Seed packets are little paper envelopes: cream stock, brass corners, a
+  // recessed window for the plant and a dark green strip for the sun cost.
+  const PKT = {
+    paper: '#e9dcb8', paperHi: '#f8efd4', well: '#dfd0a8', wellShade: 'rgba(92,72,42,.30)', wellLight: '#f7eed1',
+    frame: '#4a3720', frameHi: '#8a6d3c', frameLo: '#221a0d',
+    band: '#2b4327', bandLo: '#182617', gold: '#e8b04a', goldHi: '#ffd97a',
+  };
+  const _pj = new THREE.Vector3();
+
+  function proj(x, y, z) {
+    _pj.set(x, y, z).project(R.cam);
+    return { x: (_pj.x * .5 + .5) * R.dw, y: (1 - (_pj.y * .5 + .5)) * R.dh };
+  }
+  function layout() {
+    const cssMin = Math.min(R.dw, R.dh) / R.dpr;
+    let s = clamp(Math.round(3 * R.dpr * clamp(cssMin / 820, .82, 1.14)), 2, 5);
+    const n = deck().length;
+    const waveStr = G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + G.wave : 'READY';
+    // The whole bank fits on one row on a wide screen; when it cannot, it
+    // wraps into two rows.  The HUD only shrinks when even the wrapped bank
+    // would run off the screen, so phone cards stay as large as they can.
+    while (s > 2) {
+      const cw = 26 * s, cg = 4 * s, sx = 44 * s;
+      const room = R.dw - 8 * s;
+      const one = sx + n * cw + (n - 1) * cg;
+      const per = Math.ceil(n / 2);
+      const two = sx + per * cw + (per - 1) * cg;
+      const ww = PX.width(waveStr) * s + 17 * s;
+      if (one + ww + 4 * s <= room || two <= room) break;
+      s--;
+    }
+    U.s = s;
+    U.sunRect = { x: 6 * s, y: 8 * s, w: 34 * s, h: 36 * s };
+    // The shovel lives under the sun bank, clear of the seed cards on every screen.
+    U.shovelRect = { x: 6 * s, y: U.sunRect.y + U.sunRect.h + 4 * s, w: 34 * s, h: 26 * s };
+    // A small moon/sun chip under the shovel switches between the two levels.
+    U.levelRect = { x: 6 * s, y: U.shovelRect.y + U.shovelRect.h + 4 * s, w: 34 * s, h: 16 * s };
+    // The seed page tab sits below it: day, night and Egypt.
+    U.pageRect = { x: 6 * s, y: U.levelRect.y + U.levelRect.h + 4 * s, w: 34 * s, h: 16 * s };
+    const wl = waveStr;
+    const ww = PX.width(wl) * s + 17 * s;
+    const waveX = R.dw - 8 * s - ww;
+    U.sunTarget = { x: U.sunRect.x + U.sunRect.w / 2, y: U.sunRect.y + 11 * s };
+    U.hintBaseY = R.dh - 28 * s;
+    // Seed cards: one row when they fit, otherwise two rows of five.  When
+    // they wrap, the wave plate drops below the cards so nothing overlaps.
+    const cw = 26 * s, ch = 36 * s, cg = 4 * s;
+    const startX = U.sunRect.x + U.sunRect.w + 4 * s;
+    let per = n;
+    if (startX + n * cw + (n - 1) * cg > waveX - 4 * s) {
+      per = Math.ceil(n / 2);
+      // If even the half row is too wide, stack balanced rows of what fits.
+      const room = R.dw - 8 * s - startX;
+      if (per * cw + (per - 1) * cg > room) {
+        const cap = Math.max(2, Math.floor((room + cg) / (cw + cg)));
+        per = Math.ceil(n / Math.ceil(n / cap));
+      }
+    }
+    const rows = Math.ceil(n / per);
+    U.cards = deck().map((kind, i) => ({
+      kind,
+      x: startX + (i % per) * (cw + cg),
+      y: 8 * s + Math.floor(i / per) * (ch + 4 * s),
+      w: cw, h: ch,
+    }));
+    // A dark seed-bank strip behind the packets ties the row together.
+    U.bankRect = {
+      x: startX - 3 * s, y: 4 * s,
+      w: per * cw + (per - 1) * cg + 6 * s,
+      h: rows * (ch + 4 * s) + 2 * s,
+    };
+    const waveY = rows > 1 ? 8 * s + rows * (ch + 4 * s) + 2 * s : 8 * s;
+    U.waveRect = { x: waveX, y: waveY, w: ww, h: 14 * s };
+    // Level progress, bottom-right: a rail with a zombie head, flags at the
+    // halfway and final waves, and the wave count underneath.
+    U.progRect = { x: R.dw - 8 * s - 80 * s, y: R.dh - 6 * s - 26 * s, w: 80 * s, h: 26 * s };
+    const bw = 13 * s, bh = 13 * s, gap = 3 * s;
+    let by = U.waveRect.y + U.waveRect.h + 4 * s;
+    // On a narrower screen the seed row reaches under the view buttons; drop
+    // the whole button row below the cards rather than over the last card.
+    const cardRight = startX + Math.min(per, n) * cw + (Math.min(per, n) - 1) * cg;
+    const cardsBottom = 8 * s + rows * (ch + 4 * s);
+    if (R.dw - 6 * s - (4 * bw + 3 * gap) < cardRight + 4 * s && by < cardsBottom) by = cardsBottom + 4 * s;
+    U.viewBtns = [
+      { id: 'in', x: R.dw - 6 * s - bw, y: by, w: bw, h: bh },
+      { id: 'out', x: R.dw - 6 * s - bw * 2 - gap, y: by, w: bw, h: bh },
+      { id: 'reset', x: R.dw - 6 * s - bw * 3 - gap * 2, y: by, w: bw, h: bh },
+      { id: 'orbit', x: R.dw - 6 * s - bw * 4 - gap * 3, y: by, w: bw, h: bh },
+    ];
+  }
+  function inRect(r, x, y) { return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+  function plate(x, y, w, h, o = {}) {
+    const c = U.ctx, s = U.s;
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    const a = o.alpha === undefined ? 1 : o.alpha;
+    if (a !== 1) c.globalAlpha = a;
+    c.fillStyle = o.bd || COLR.bd;
+    c.fillRect(x + s, y, w - 2 * s, h); c.fillRect(x, y + s, w, h - 2 * s);
+    c.fillStyle = o.bg || COLR.bg;
+    c.fillRect(x + 2 * s, y + s, w - 4 * s, h - 2 * s); c.fillRect(x + s, y + 2 * s, w - 2 * s, h - 4 * s);
+    if (o.hi) { c.fillStyle = o.hi; c.fillRect(x + 2 * s, y + s, w - 4 * s, s); }
+    if (a !== 1) c.globalAlpha = 1;
+  }
+  function text(str, x, y, col, o) { PX.draw(U.ctx, str, x, y, U.s, col || COLR.tx, o); }
+  function sunIcon(cx, cy, r) {
+    const c = U.ctx, u = Math.max(1, Math.round(U.s * .7));
+    const R2 = (x, y, w, h) => c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+    c.fillStyle = COLR.sun;
+    R2(cx - r * .42, cy - r, r * .84, r * 2); R2(cx - r, cy - r * .42, r * 2, r * .84); R2(cx - r * .72, cy - r * .72, r * 1.44, r * 1.44);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; R2(cx + Math.cos(a) * r * 1.24 - u * .35, cy + Math.sin(a) * r * 1.24 - u * .35, u * .7, u * .7); }
+    c.fillStyle = '#fff0aa'; R2(cx - r * .34, cy - r * .34, r * .68, r * .68);
+  }
+  function peaIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(10, 14, 2.2, 9, '#4a7a2c'); P(5, 17, 6, 2, '#5f9134'); P(12, 19.5, 7, 2, '#6fa43c'); P(6, 15.5, 4, 2, '#74a544');
+    P(11, 8, 9, 8, '#86c84a'); P(12, 6.6, 7, 2, '#86c84a'); P(12, 15, 7, 2, '#86c84a'); P(19, 9.5, 4.5, 4.5, '#86c84a'); P(22.6, 9.8, 2, 4, '#558d2c'); P(23.6, 11, 1, 1.6, '#243f18');
+    P(15.6, 8.6, 2.2, 2.4, '#f2ead6'); P(16.2, 8.8, 1.1, 2, '#15130f'); P(12.4, 7.2, 2.2, 1.1, '#a8dc66');
+  }
+  function sunflowerIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(12, 15, 2.2, 8, '#4a7a2c'); P(7, 18, 6, 2, '#5f9134'); P(13, 20, 6, 2, '#6fa43c');
+    const cx = 13, cy = 10;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; P(cx + Math.cos(a) * 7.1 - 1.5, cy + Math.sin(a) * 7.1 - 1.5, 3, 3, i % 2 ? '#e9b43c' : '#f4ce60'); }
+    P(9, 6, 8, 8, '#7b4f28'); P(10, 7, 6, 6, '#94653a');
+    P(11, 9, 1.4, 2, '#15130f'); P(14, 9, 1.4, 2, '#15130f'); P(11.4, 12, 3.6, 1, '#15130f');
+  }
+  function wallIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(8, 7, 11, 18, '#d9a854'); P(7, 10, 13, 12, '#d9a854'); P(9, 6, 9, 20, '#d9a854');
+    P(9, 7, 9, 1.6, '#eac47c'); P(7, 11, 1.4, 8, '#eac47c');
+    P(10, 13, 2, 4, '#f2ead6'); P(16, 13, 2, 4, '#f2ead6');
+    P(10.6, 14, 1.2, 2.6, '#15130f'); P(16.6, 14, 1.2, 2.6, '#15130f');
+    P(12, 20, 3, .9, '#8a6230'); P(12, 22, 3, .9, '#8a6230');
+  }
+  function potatoIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(12, 7, 1.6, 5, '#5f9134'); P(11.4, 5, 2.8, 2.4, '#d8323a'); P(12.1, 5.3, 1.4, 1.2, '#ffd97a');
+    P(7, 17, 13, 7, '#b07c42'); P(8, 13, 11, 7, '#c08c52'); P(9, 11, 9, 4, '#c99a5f');
+    P(11, 17, 1.4, 1.4, '#8a5f33'); P(16, 15, 1.4, 1.4, '#8a5f33'); P(9, 19, 1.2, 1.2, '#8a5f33');
+    P(10.5, 17, 1.8, 3, '#f2ead6'); P(15, 17, 1.8, 3, '#f2ead6');
+    P(11, 18, 1, 1.6, '#15130f'); P(15.5, 18, 1, 1.6, '#15130f');
+    P(12.5, 21, 2, .8, '#5a3a1c');
+  }
+  function iceIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(8, 18, 11, 6, '#5fb8e8'); P(7, 13, 12, 7, '#8fd8e8'); P(9, 10, 9, 9, '#b8ecf4'); P(10, 8, 7, 4, '#d8f8ff');
+    P(7, 12, 2, 2, '#d8f8ff'); P(17, 12, 2, 2, '#d8f8ff'); P(11, 6.5, 2, 2, '#d8f8ff'); P(14, 6.5, 2, 2, '#d8f8ff');
+    P(10, 15, 2, 3.4, '#f2ead6'); P(14.5, 15, 2, 3.4, '#f2ead6');
+    P(10.5, 16, 1.2, 2.2, '#15130f'); P(15, 16, 1.2, 2.2, '#15130f');
+    P(12, 19.5, 2.6, .8, '#2a6a7a');
+  }
+  function cherryIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(12, 6, 1.4, 7, '#4a7a2c'); P(15.5, 5, 1.4, 8, '#4a7a2c'); P(12.4, 5, 4, 1.4, '#6fa43c');
+    P(6.5, 13, 7, 7, '#a8262a'); P(7.5, 14, 5, 5, '#d8323a'); P(8, 14.4, 2, 1.4, '#f06860');
+    P(14, 15, 7, 7, '#a8262a'); P(15, 16, 5, 5, '#c42c30'); P(15.5, 16.4, 2, 1.4, '#e85a50');
+    P(8.8, 15.2, 1.6, 2.6, '#f2ead6'); P(11, 15.2, 1.6, 2.6, '#f2ead6');
+    P(9.2, 15.8, .8, 1.6, '#15130f'); P(11.4, 15.8, .8, 1.6, '#15130f');
+    P(16.2, 17.2, 1.6, 2.6, '#f2ead6'); P(18.4, 17.2, 1.6, 2.6, '#f2ead6');
+    P(16.6, 17.8, .8, 1.6, '#15130f'); P(18.8, 17.8, .8, 1.6, '#15130f');
+  }
+  function repeaterIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(10, 15, 2.2, 9, '#4a7a2c'); P(5, 18, 6, 2, '#5f9134'); P(13, 20.5, 6, 2, '#6fa43c'); P(6, 16.5, 4, 2, '#74a544');
+    P(9, 7, 10, 9, '#86c84a'); P(10, 6, 8, 1.6, '#86c84a'); P(10, 16, 8, 1.6, '#86c84a');
+    P(18, 8, 5, 3.4, '#86c84a'); P(22.4, 8.6, 1.8, 2.2, '#558d2c');
+    P(18, 12.6, 5, 3.4, '#86c84a'); P(22.4, 13.2, 1.8, 2.2, '#558d2c');
+    P(14, 9, 2.2, 2.4, '#f2ead6'); P(14.6, 9.2, 1.1, 2, '#15130f');
+    P(10.2, 7.8, 2.2, 1.1, '#a8dc66');
+  }
+  function snowIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(10, 15, 2.2, 9, '#4a7a2c'); P(5, 18, 6, 2, '#5f9134'); P(12, 19.5, 7, 2, '#6fa43c'); P(6, 15.5, 4, 2, '#74a544');
+    P(10, 7, 10, 9, '#7fd8e8'); P(11, 5.6, 8, 2, '#7fd8e8'); P(11, 16, 8, 2, '#7fd8e8');
+    P(19, 9, 5, 5, '#7fd8e8'); P(22.6, 9.3, 2, 4, '#3f9fc0'); P(23.6, 10.5, 1, 1.6, '#173a4a');
+    P(14.4, 8.4, 2.2, 2.4, '#f2ead6'); P(15, 8.6, 1.1, 2, '#15130f');
+    P(11.2, 6.8, 2.2, 1.1, '#c8f4ff');
+    P(8.6, 5.4, 1.6, 1.6, '#e8fcff'); P(20, 6.4, 1.4, 1.4, '#e8fcff');
+  }
+  function chompIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(9, 24, 4, 7, '#4a7a2c'); P(4, 27, 6, 2, '#5f9134'); P(15, 28, 7, 2, '#6fa43c'); P(5, 25, 4, 2, '#74a544'); P(17, 24, 5, 2, '#5f9134');
+    P(11, 21, 2.4, 6, '#7a3f8f');
+    P(8, 9, 12, 7, '#6fae3c'); P(18, 11, 5, 4, '#6fae3c');
+    P(8, 17, 12, 5, '#5f9a32'); P(18, 16, 5, 4, '#5f9a32');
+    P(12, 13, 9, 4, '#4a1420'); P(19, 13, 2, 4, '#2a0a12');
+    P(13, 13, 1.4, 1.6, '#f2ead6'); P(16, 13.4, 1.4, 1.6, '#f2ead6');
+    P(13.4, 15.4, 1.4, 1.6, '#f2ead6'); P(16.4, 15.4, 1.4, 1.6, '#f2ead6');
+    P(11, 9.6, 2, 2.4, '#f2ead6'); P(11.6, 10, 1.1, 1.8, '#15130f');
+    P(9, 10, 2.2, 1.2, '#8fd45a');
+  }
+  function drawCardIcon(kind, x, y) {
+    if (kind === 'pea') peaIcon(x, y);
+    else if (kind === 'sun') sunflowerIcon(x, y);
+    else if (kind === 'wall') wallIcon(x, y);
+    else if (kind === 'potato') potatoIcon(x, y);
+    else if (kind === 'ice') iceIcon(x, y);
+    else if (kind === 'cherry') cherryIcon(x, y);
+    else if (kind === 'repeater') repeaterIcon(x, y);
+    else if (kind === 'snowpea') snowIcon(x, y);
+    else if (kind === 'chomp') chompIcon(x, y);
+  }
+  function shovelIcon(cx, cy, s) {
+    const c = U.ctx, u = Math.max(1, Math.round(s * .9));
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a * u), Math.round(b * u), Math.max(1, Math.round(w * u)), Math.max(1, Math.round(h * u))); };
+    c.save();
+    c.translate(Math.round(cx), Math.round(cy));
+    c.rotate(-.55);
+    P(-1.7, -8.6, 3.4, 2.2, '#8a5a2c');
+    P(-.8, -8.6, 1.6, 9.6, '#a06a34');
+    P(-1.5, -8, 1, 8.4, '#c08a4a');
+    P(-3.2, 1, 6.4, 5.2, '#55635f');
+    P(-2.6, 1.4, 5.2, 3.6, '#b6c2be');
+    P(-2.6, 4, 5.2, 1.3, '#8d9894');
+    c.restore();
+  }
+  function orbitIcon(cx, cy, s, on) {
+    const c = U.ctx, r = 4.1 * s;
+    const col = on ? COLR.amber : COLR.dim;
+    c.save();
+    c.translate(Math.round(cx), Math.round(cy));
+    c.strokeStyle = col; c.lineWidth = Math.max(1, Math.round(.72 * s));
+    c.beginPath(); c.arc(0, 0, r, -.55 * PI, .95 * PI); c.stroke();
+    const a = .95 * PI, ax = Math.cos(a) * r, ay = Math.sin(a) * r;
+    const tx = -Math.sin(a), ty = Math.cos(a), nx = Math.cos(a), ny = Math.sin(a);
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(ax + tx * 2.3 * s, ay + ty * 2.3 * s);
+    c.lineTo(ax + nx * 1.5 * s - tx * .5 * s, ay + ny * 1.5 * s - ty * .5 * s);
+    c.lineTo(ax - nx * 1.5 * s - tx * .5 * s, ay - ny * 1.5 * s - ty * .5 * s);
+    c.closePath(); c.fill();
+    c.restore();
+  }
+  function zombieIcon(x, y) {
+    const c = U.ctx, s = U.s;
+    const P = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
+    P(1, 2, 7, 7, '#8f9d74'); P(1.6, 1.4, 5.8, 1.2, '#2e241c'); P(2.6, 3.2, 2, 2, '#e8e2c8'); P(4.8, 3.2, 2, 2, '#e8e2c8'); P(3.1, 3.5, 1, 1.6, '#15130f'); P(5.3, 3.5, 1, 1.6, '#15130f'); P(2.6, 7, 4.6, 1, '#3a2e28');
+  }
+
+  const DOT_CACHE = {};
+  function paperDots(kind) {
+    let h = 2166136261;
+    for (let i = 0; i < kind.length; i++) h = Math.imul(h ^ kind.charCodeAt(i), 16777619) >>> 0;
+    const out = [];
+    for (let i = 0; i < 10; i++) {
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+      const a = (h >>> 8) % 997 / 997;
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+      const b = (h >>> 8) % 997 / 997;
+      out.push([a, b]);
+    }
+    return out;
+  }
+
+  // One seed packet.  The 3D icon sits in a recessed cream window, over a
+  // contact shadow, with the sun cost on a green strip below.
+  function seedPacket(card, y, st) {
+    const c = U.ctx, s = U.s, x = card.x, w = card.w, h = card.h, def = PLANT[card.kind];
+    const P = (a, b, ww, hh, col) => {
+      c.fillStyle = col;
+      c.fillRect(Math.round(a), Math.round(b), Math.max(1, Math.round(ww)), Math.max(1, Math.round(hh)));
+    };
+    const px = x + 2 * s, py = y + 2 * s, pw = w - 4 * s, ph = h - 4 * s;
+
+    P(x + 2 * s, y + 3 * s, w, h, 'rgba(2,5,3,.4)');
+    P(x, y, w, h, st.sel ? '#e0a63e' : (st.hov ? '#c99a45' : PKT.frame));
+    P(x, y, w, s, st.sel ? PKT.goldHi : PKT.frameHi);
+    P(x, y + h - s, w, s, PKT.frameLo);
+    P(x + w - s, y, s, h, PKT.frameLo);
+    const stud = st.sel ? PKT.goldHi : PKT.gold;
+    P(x + s, y + s, s, s, stud); P(x + w - 2 * s, y + s, s, s, stud);
+    P(x + s, y + h - 2 * s, s, s, stud); P(x + w - 2 * s, y + h - 2 * s, s, s, stud);
+
+    P(px, py, pw, ph, PKT.paper);
+    P(px + s, py + s, pw - 2 * s, s, 'rgba(255,252,238,.5)');
+    const dots = DOT_CACHE[card.kind] || (DOT_CACHE[card.kind] = paperDots(card.kind));
+    for (const dd of dots) P(px + s + dd[0] * (pw - 2 * s), py + s + dd[1] * (ph - 3 * s), s, s, 'rgba(120,96,56,.13)');
+
+    // recessed picture window
+    const wx = x + 3 * s, wy = y + 3 * s, ww = w - 6 * s, wh = 21 * s;
+    P(wx, wy, ww, wh, PKT.well);
+    P(wx, wy, ww, s, PKT.wellShade);
+    P(wx, wy, s, wh, 'rgba(92,72,42,.16)');
+    P(wx, wy + wh - s, ww, s, PKT.wellLight);
+    P(wx + ww - s, wy, s, wh, PKT.wellLight);
+    const img = PLANT_ICON.cvs[card.kind];
+    if (img) {
+      const isz = Math.round(19 * s);
+      const ix = Math.round(wx + (ww - isz) / 2), iy = Math.round(wy + wh - isz - .8 * s);
+      P(wx + ww * .27, wy + wh - 3.2 * s, ww * .46, 1.4 * s, 'rgba(60,44,20,.2)');
+      if (!st.ready) c.globalAlpha = .45;
+      c.drawImage(PLANT_ICON.shadow[card.kind], ix + Math.round(1.1 * s), iy + Math.round(1.3 * s), isz, isz);
+      c.drawImage(img, ix, iy, isz, isz);
+      c.globalAlpha = 1;
+    } else drawCardIcon(card.kind, x, y);
+
+    // cost strip
+    const by = y + 26 * s, bh = h - 28 * s;
+    P(px, by, pw, bh, PKT.band);
+    P(px, by, pw, s, st.sel ? PKT.goldHi : PKT.gold);
+    P(px, by + bh - s, pw, s, PKT.bandLo);
+    if (!st.ok) P(px, py, pw, ph, 'rgba(28,40,48,.34)');
+    const txt = '' + def.cost, cs = Math.max(1, s - 1);
+    const tw = PX.width(txt) * cs, sunW = 4.4 * s, gap = .9 * s;
+    const bx = x + (w - (sunW + gap + tw)) / 2;
+    sunIcon(bx + sunW / 2, by + bh / 2, 2.0 * s);
+    PX.draw(c, txt, bx + sunW + gap, by + (bh - 7 * cs) / 2, cs, st.ok ? '#f8efd6' : '#d59276', { shadow: '#12100a' });
+
+    if (st.sel) P(px, py + ph - s, pw, s, 'rgba(199,140,44,.9)');
+
+    if (!st.ready) {
+      const frac = clamp(G.cool[card.kind] / def.cd, 0, 1);
+      P(px, py, pw, ph * frac, 'rgba(5,9,6,.82)');
+      text('' + Math.ceil(G.cool[card.kind]), x + w / 2, y + 14 * s, '#e9dec2', { align: 'center', shadow: '#140f08' });
+    }
+    if (st.flash > 0) {
+      c.globalAlpha = st.flash * .8;
+      P(x, y, w, s, PKT.goldHi); P(x, y + h - s, w, s, PKT.goldHi);
+      P(x, y, s, h, PKT.goldHi); P(x + w - s, y, s, h, PKT.goldHi);
+      c.globalAlpha = 1;
+    }
+  }
+
+  function waveProgress() {
+    if (G.state === 'won') return 1;
+    if (!G.wave) return 0;
+    const inWave = G.waveTotal ? clamp(G.waveKilled / G.waveTotal, 0, 1) : 0;
+    return clamp((G.wave - 1 + inWave) / MAX_WAVE, 0, 1);
+  }
+
+  // The bottom-right wave rail: flags mark the huge waves and the finale,
+  // and a zombie head walks along it as the level is cleared.
+  function progressBar() {
+    const c = U.ctx, s = U.s, pr = U.progRect; if (!pr) return;
+    const x = Math.round(pr.x), y = Math.round(pr.y), w = pr.w, h = pr.h;
+    const P = (a, b, ww, hh, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(b), Math.max(1, Math.round(ww)), Math.max(1, Math.round(hh))); };
+    plate(x, y, w, h, { bg: COLR.bg, bd: COLR.bd, hi: 'rgba(232,176,74,.26)' });
+    const rx = x + 5 * s, rw = w - 10 * s, ry = y + 13 * s, rh = 4 * s;
+    P(rx - s, ry - s, rw + 2 * s, rh + 2 * s, '#241a10');
+    P(rx, ry, rw, rh, '#191309');
+    const f = waveProgress();
+    const fw = Math.round(rw * f);
+    if (fw > 0) {
+      P(rx, ry, fw, rh, '#b8462f');
+      P(rx, ry, fw, s, '#d8654a');
+      P(rx, ry + rh - Math.max(1, Math.round(s * .5)), fw, Math.max(1, Math.round(s * .5)), '#8f3122');
+    }
+    for (let i = 1; i < MAX_WAVE; i++) P(rx + Math.round(rw * i / MAX_WAVE), ry, 1, rh, 'rgba(10,8,5,.45)');
+    const flag = (fx, big) => {
+      const ph = (big ? 11 : 8) * s, px = Math.round(fx - Math.round(s * .5));
+      P(px, ry - ph, s, ph, big ? '#7a5a2c' : '#6b4a2a');
+      P(px - Math.round(s * .3), ry - ph - s, Math.max(1, Math.round(s * 1.6)), s, big ? PKT.goldHi : '#c9b98e');
+      const fw2 = (big ? 5.2 : 3.8) * s, fh2 = (big ? 4 : 3) * s, notch = fw2 * .36;
+      const fx2 = fx + s * .5, fy2 = ry - ph + s;
+      c.fillStyle = big ? PKT.gold : '#e2d6b4';
+      c.beginPath();
+      c.moveTo(fx2, fy2);
+      c.lineTo(fx2 + fw2, fy2);
+      c.lineTo(fx2 + fw2 - notch, fy2 + fh2 * .5);
+      c.lineTo(fx2 + fw2, fy2 + fh2);
+      c.lineTo(fx2, fy2 + fh2);
+      c.closePath(); c.fill();
+      P(fx2 + Math.round(fw2 * .18), fy2 + Math.round(fh2 * .42), Math.max(1, Math.round(fw2 * .5)), Math.max(1, Math.round(fh2 * .2)), big ? '#a87a22' : '#b3a681');
+    };
+    flag(rx + rw * .5, false);
+    flag(rx + rw - 7 * s, true);
+    // the head walks the rail
+    const mx = Math.round(rx + rw * f), my = Math.round(ry + rh / 2);
+    const hw = 7 * s, hh2 = 7 * s;
+    P(mx - hw / 2, my - hh2 / 2, hw, hh2, '#8f9d74');
+    P(mx - hw / 2 + s, my - hh2 / 2 - s, hw - 2 * s, s, '#2e241c');
+    P(mx - hw / 4, my - s, s, s, '#e8e2c8');
+    P(mx + hw / 4 - s, my - s, s, s, '#e8e2c8');
+    P(mx - hw / 4 + Math.round(s * .3), my, Math.max(1, Math.round(s * .5)), s, '#15130f');
+    P(mx + hw / 4 - Math.round(s * .7), my, Math.max(1, Math.round(s * .5)), s, '#15130f');
+    P(mx - hw / 4, my + 2 * s, hw / 2, s, '#3a2e28');
+    const pv = G.state === 'won' ? 'CLEAR' : (G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + Math.min(G.wave, MAX_WAVE) + '/' + MAX_WAVE : 'READY');
+    const cs = Math.max(1, s - 2);
+    PX.draw(c, pv, x + 5 * s, y + h - 3 * s - 7 * cs, cs, G.state === 'won' ? PKT.goldHi : COLR.dim, { shadow: '#100e08' });
+    if (G.best > 0) PX.draw(c, 'BEST ' + G.best, x + w - 5 * s, y + h - 3 * s - 7 * cs, cs, COLR.dim, { align: 'right', alpha: .75 });
+  }
+
+  function init() {
+    const cv = document.getElementById('hud');
+    U.ctx = cv.getContext('2d'); U.ctx.imageSmoothingEnabled = false;
+    U.touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    const pos = e => [e.clientX * R.dpr, e.clientY * R.dpr];
+    const onHud = (x, y) => U.cards.some(c => inRect(c, x, y)) || inRect(U.sunRect, x, y) || inRect(U.shovelRect, x, y) || inRect(U.levelRect, x, y) || inRect(U.pageRect, x, y) || inRect(U.waveRect, x, y) || inRect(U.restartRect, x, y) || inRect(U.nextRect, x, y) || (U.viewBtns && U.viewBtns.some(b => inRect(b, x, y)));
+
+    window.addEventListener('pointerdown', e => {
+      audioInit();
+      const [x, y] = pos(e);
+      U.touch = e.pointerType !== 'mouse'; U.mx = x; U.my = y; U.inside = true;
+      U.ptrs.set(e.pointerId, { x, y, x0: x, y0: y });
+      if (U.ptrs.size === 1) {
+        const pan = e.button === 1 || e.button === 2 || e.shiftKey;
+        U.press = { id: e.pointerId, button: e.button, x: x, y: y, x0: x, y0: y, moved: 0, hud: onHud(x, y), mode: pan ? 'pan' : (CAM.orbitOn ? 'orbit' : 'none') };
+        U.pinch = null;
+      } else if (U.ptrs.size === 2) {
+        U.press = null;
+        const [a, b] = [...U.ptrs.values()];
+        U.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+      }
+      e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('pointermove', e => {
+      const [x, y] = pos(e); U.mx = x; U.my = y; U.inside = true;
+      if (e.pointerType !== 'mouse') U.touch = true;
+      const p = U.ptrs.get(e.pointerId);
+      if (!p) return;
+      if (U.ptrs.size >= 2) {
+        p.x = x; p.y = y;
+        const [a, b] = [...U.ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+        if (U.pinch) { camPan(cx - U.pinch.cx, cy - U.pinch.cy); camZoomAt(d / U.pinch.d, cx, cy); }
+        U.pinch = { d, cx, cy };
+        return;
+      }
+      const pr = U.press; if (!pr || pr.id !== e.pointerId) { p.x = x; p.y = y; return; }
+      const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y;
+      pr.moved = Math.max(pr.moved, Math.hypot(x - pr.x0, y - pr.y0));
+      if (pr.hud) return;
+      if (pr.mode === 'orbit') { if (CAM.orbitOn && pr.moved > 10 * R.dpr) camOrbit(dx, dy); }
+      else if (pr.mode === 'pan') { if (pr.moved > 4 * R.dpr) camPan(dx, dy); }
+    });
+
+    const up = e => {
+      const p = U.ptrs.get(e.pointerId); if (!p) return;
+      U.ptrs.delete(e.pointerId);
+      const pr = U.press;
+      if (pr && pr.id === e.pointerId) {
+        U.press = null;
+        if (e.type === 'pointerup' && pr.button === 0 && pr.moved < 10 * R.dpr) tap(p.x, p.y);
+      }
+      if (U.ptrs.size < 2) U.pinch = null;
+    };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('pointerleave', () => { if (!U.ptrs.size) U.inside = false; });
+    window.addEventListener('contextmenu', e => e.preventDefault());
+
+    window.addEventListener('wheel', e => {
+      const [x, y] = pos(e), d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      camZoomAt(Math.exp(-clamp(d, -180, 180) * (e.ctrlKey ? .012 : .0022)), x, y);
+      e.preventDefault();
+    }, { passive: false });
+
+    window.addEventListener('keydown', e => {
+      audioInit();
+      const k = e.key, kk = k.toLowerCase();
+      U.keys.add(kk);
+      if (/^[1-9]$/.test(k)) { const d = deck(); if (d[+k - 1]) selectSeed(d[+k - 1]); e.preventDefault(); }
+      else if (k === 'Tab') { setPage((G.cardPage || 0) + 1); e.preventDefault(); }
+      else if (k === 'Escape') { if (G.selected || G.shovel) { G.selected = null; G.shovel = false; U.clearHover(); } }
+      else if (kk === 'x') { toggleShovel(); e.preventDefault(); }
+      else if (kk === 'o') { CAM.orbitOn = !CAM.orbitOn; sfx('ui'); e.preventDefault(); }
+      else if (kk === 'p') { G.paused = !G.paused; e.preventDefault(); }
+      else if (kk === 'm') { AU.toggle(); }
+      else if (kk === 'f' || k === '0') { camReset(); e.preventDefault(); }
+      else if (k === '+' || k === '=') { camZoomBy(1.18); e.preventDefault(); }
+      else if (k === '-' || k === '_') { camZoomBy(1 / 1.18); e.preventDefault(); }
+      else if (kk === 'q') { camOrbit(-60, 0); e.preventDefault(); }
+      else if (kk === 'e') { camOrbit(60, 0); e.preventDefault(); }
+      else if (kk === 'r' && (G.state === 'over' || G.state === 'won')) { newGame(); }
+      else if (kk === 'n' && (G.state === 'won' || G.state === 'over')) { startLevelTransition(nextLevel(G.level)); }
+      else if (kk.startsWith('arrow') || 'wasd'.includes(kk)) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => U.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => U.keys.clear());
+
+    layout(); UI_READY = true;
+  }
+
+  function camKeys(dt) {
+    if (!U.keys.size) return;
+    let kx = 0, ky = 0;
+    if (U.keys.has('arrowleft') || U.keys.has('a')) kx += 1;
+    if (U.keys.has('arrowright') || U.keys.has('d')) kx -= 1;
+    if (U.keys.has('arrowup') || U.keys.has('w')) ky += 1;
+    if (U.keys.has('arrowdown') || U.keys.has('s')) ky -= 1;
+    if (kx || ky) camPan(kx * R.dh * .9 * dt, ky * R.dh * .9 * dt);
+  }
+
+  function reset() {
+    U.msg = null; U.coins.length = 0; U.bump = 0; U.deny = 0; U.hintT = 15; U.overT = 0;
+    U.flash = {}; U.wasCool = {};
+    U.hoverCard = -1; U.hoverSun = null; U.hoverCell = null; U.hoverShovel = false; U.restartRect = null; U.nextRect = null;
+    U.hoverNext = false; U.hoverLevel = false; U.hoverPage = false; U.cursor = '';
+    if (U.ctx) U.ctx.clearRect(0, 0, R.dw, R.dh);
+  }
+  // Cycle through the seed pages.  The level picks the opening page, but all
+  // of them are always usable from the bank.
+  function setPage(p) {
+    const n = CARD_PAGES.length;
+    p = ((p | 0) % n + n) % n;
+    if (p === (G.cardPage || 0)) return;
+    G.cardPage = p;
+    G.selected = null;
+    clearHover();
+    layout();
+    sfx('ui');
+  }
+  function banner(txt, dur, big) { U.msg = { text: txt, t: 0, dur, big: !!big }; }
+  function clearBanner() { U.msg = null; }
+  function deny() { U.deny = .45; sfx('deny'); }
+  function clearHover() { U.hoverCell = null; setHoverCell(null); }
+  function sunFly(x, y, z, val) {
+    layout(); const p = proj(x, y, z);
+    U.coins.push({ x: p.x, y: p.y, t: 0, dur: .52, val });
+  }
+  function tap(x, y) {
+    if (U.viewBtns) for (const b of U.viewBtns) if (inRect(b, x, y)) {
+      if (b.id === 'in') camZoomBy(1.24);
+      else if (b.id === 'out') camZoomBy(1 / 1.24);
+      else if (b.id === 'orbit') { CAM.orbitOn = !CAM.orbitOn; U.press = null; }
+      else camReset();
+      sfx('ui'); return;
+    }
+    if (G.paused) return;
+    // The level chip takes the full terrain-break transition as well.
+    if (inRect(U.levelRect, x, y) && G.state !== 'transition') { startLevelTransition(nextLevel(G.level)); return; }
+    if (inRect(U.pageRect, x, y)) { setPage((G.cardPage || 0) + 1); return; }
+    if (G.state === 'over' || G.state === 'won') {
+      if (inRect(U.nextRect, x, y)) startLevelTransition(nextLevel(G.level));
+      else if (inRect(U.restartRect, x, y)) newGame();
+      return;
+    }
+    if (inRect(U.shovelRect, x, y)) { toggleShovel(); return; }
+    for (const card of U.cards) if (inRect(card, x, y)) { selectSeed(card.kind); return; }
+    let best = null, bd = 1e9;
+    for (const s of G.suns) {
+      const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd && d < 10 * U.s) { bd = d; best = s; }
+    }
+    if (best) { collectSun(best); return; }
+    const cell = pickCell(x, y);
+    if (cell && G.shovel) shovelAt(cell.row, cell.col);
+    else if (cell && G.selected) tryPlant(cell.row, cell.col);
+  }
+
+  function update(dt) {
+    layout();
+    // A packet flashes its brass frame the moment it comes off cooldown.
+    for (const kind of deck()) {
+      const cool = G.cool[kind] || 0;
+      if (cool <= 0 && (U.wasCool[kind] || 0) > 0) U.flash[kind] = 1;
+      U.wasCool[kind] = cool;
+      if (U.flash[kind]) U.flash[kind] = Math.max(0, U.flash[kind] - dt * 2.2);
+    }
+    if (G.state === 'play' && !G.paused) U.hintT = Math.max(0, U.hintT - dt);
+    if (G.state === 'over' || G.state === 'won') U.overT += dt; else U.overT = 0;
+    U.bump = Math.max(0, U.bump - dt * 3.5);
+    U.deny = Math.max(0, U.deny - dt * 2.2);
+    if (U.msg) { U.msg.t += dt; if (U.msg.t > U.msg.dur + .4) U.msg = null; }
+    for (let i = U.coins.length - 1; i >= 0; i--) {
+      const c = U.coins[i]; c.t += dt;
+      if (c.t >= c.dur) { U.bump = 1; swapRemove(U.coins, i); }
+    }
+    U.hoverCard = -1;
+    for (let i = 0; i < U.cards.length; i++) if (inRect(U.cards[i], U.mx, U.my)) U.hoverCard = i;
+    U.hoverRestart = (G.state === 'over' || G.state === 'won') && inRect(U.restartRect, U.mx, U.my);
+    U.hoverNext = G.state === 'won' && inRect(U.nextRect, U.mx, U.my);
+    U.hoverLevel = G.state !== 'transition' && inRect(U.levelRect, U.mx, U.my);
+    U.hoverPage = inRect(U.pageRect, U.mx, U.my);
+    U.hoverShovel = inRect(U.shovelRect, U.mx, U.my);
+    U.hoverSun = null;
+    if (U.inside && G.state === 'play') {
+      let bd = 1e9;
+      for (const s of G.suns) { const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - U.mx, p.y - U.my); if (d < bd && d < 10 * U.s) { bd = d; U.hoverSun = s; } }
+    }
+    U.hoverCell = null;
+    if (U.inside && (G.selected || G.shovel) && G.state === 'play' && !G.paused) U.hoverCell = pickCell(U.mx, U.my);
+    setHoverCell(U.hoverCell);
+    U.hoverView = -1;
+    if (U.viewBtns) for (let i = 0; i < U.viewBtns.length; i++) if (inRect(U.viewBtns[i], U.mx, U.my)) U.hoverView = i;
+    const cur = U.hoverCard >= 0 || U.hoverSun || U.hoverShovel || U.hoverLevel || U.hoverPage || U.hoverNext || U.hoverView >= 0 ? 'pointer' : (U.hoverCell && (G.selected || G.shovel) ? 'crosshair' : 'default');
+    if (cur !== U.cursor) { U.cursor = cur; const gl = document.getElementById('gl'); if (gl) gl.style.cursor = cur; }
+  }
+
+  function draw(dt) {
+    update(dt);
+    const c = U.ctx, s = U.s, W = R.dw, H = R.dh;
+    c.clearRect(0, 0, W, H);
+    const sh = U.deny > 0 ? Math.sin((.45 - U.deny) * 70) * 3 * s * (U.deny / .45) : 0;
+
+    // sun bank
+    const sr = U.sunRect;
+    plate(sr.x, sr.y, sr.w, sr.h, { bd: U.bump > .1 ? COLR.bdHi : COLR.bd, bg: COLR.bg2, hi: U.bump > .1 ? COLR.amber : null });
+    sunIcon(sr.x + sf(sr.w * .5), sr.y + sf(11 * s), 6 * s);
+    text('' + G.sun, sr.x + sf(sr.w * .5), sr.y + 22 * s, U.bump > .1 ? '#fff0aa' : COLR.tx, { align: 'center', shadow: '#100e08' });
+
+    // shovel slot
+    const sv = U.shovelRect;
+    plate(sv.x, sv.y, sv.w, sv.h, { bd: G.shovel ? COLR.bdHi : (U.hoverShovel ? COLR.amber : COLR.bd), bg: COLR.bg2, hi: G.shovel ? COLR.amber : null });
+    shovelIcon(sv.x + sf(sv.w * .5), sv.y + 10 * s, s);
+    text('DIG', sv.x + sf(sv.w * .5), sv.y + 17 * s, G.shovel ? COLR.amber : COLR.dim, { align: 'center', shadow: '#100e08' });
+
+    // day / night / Egypt level chip
+    const lv = U.levelRect;
+    if (lv) {
+      plate(lv.x, lv.y, lv.w, lv.h, { bd: U.hoverLevel ? COLR.amber : COLR.bd, bg: COLR.bg2, hi: U.hoverLevel ? 'rgba(232,176,74,.3)' : null });
+      const ix = lv.x + 7 * s, iy = lv.y + lv.h / 2, nl = nextLevel(G.level);
+      // The chip shows where it will take you: sun, moon or a pyramid.
+      if (nl === 0) {
+        sunIcon(ix, iy, 2.6 * s);
+      } else if (nl === 1) {
+        c.fillStyle = '#cdd9ff'; c.beginPath(); c.arc(ix, iy, 3.1 * s, 0, TAU); c.fill();
+        c.fillStyle = COLR.bg2; c.beginPath(); c.arc(ix + 1.5 * s, iy - 1.1 * s, 2.5 * s, 0, TAU); c.fill();
+      } else {
+        c.fillStyle = '#e8b04a';
+        c.beginPath(); c.moveTo(ix, iy - 3.2 * s); c.lineTo(ix + 3.4 * s, iy + 2.4 * s); c.lineTo(ix - 3.4 * s, iy + 2.4 * s); c.closePath(); c.fill();
+        c.fillStyle = '#8a5a24'; c.fillRect(Math.round(ix + .2 * s), Math.round(iy + .2 * s), Math.round(1.2 * s), Math.round(1.8 * s));
+      }
+      const ls = Math.max(1, s - 1);
+      PX.draw(c, LEVELS[nl].name, lv.x + 12 * s, lv.y + Math.round((lv.h - 7 * ls) / 2), ls,
+        U.hoverLevel ? COLR.amber : COLR.dim, { shadow: '#100e08' });
+    }
+
+    // seed page tab: P1 is the day garden, P2 the mushroom patch
+    const pg = U.pageRect;
+    if (pg) {
+      plate(pg.x, pg.y, pg.w, pg.h, { bd: U.hoverPage ? COLR.amber : COLR.bd, bg: COLR.bg2, hi: U.hoverPage ? 'rgba(232,176,74,.3)' : null });
+      const ps = Math.max(1, s - 1);
+      PX.draw(c, 'P' + ((G.cardPage || 0) + 1) + ' ' + pageName(), pg.x + 3 * s, pg.y + Math.round((pg.h - 7 * ps) / 2), ps,
+        U.hoverPage ? COLR.amber : COLR.dim, { shadow: '#100e08' });
+    }
+
+    // seed bank
+    const bk = U.bankRect;
+    if (bk) plate(bk.x, bk.y, bk.w, bk.h, { bd: 'rgba(58,47,27,.95)', bg: 'rgba(13,19,14,.78)', hi: 'rgba(232,176,74,.32)' });
+
+    // seed packets: the chosen one is drawn last so its lift and glow stay on top
+    const drawCardAt = i => {
+      const card = U.cards[i], def = PLANT[card.kind];
+      const sel = G.selected === card.kind, hov = U.hoverCard === i && !sel;
+      const ok = G.sun >= def.cost, ready = G.cool[card.kind] <= 0;
+      const y = card.y - (sel ? 2 * s : (hov ? s : 0)) + sh;
+      seedPacket(card, y, { sel, hov, ok, ready, flash: U.flash[card.kind] || 0 });
+    };
+    for (let i = 0; i < U.cards.length; i++) if (G.selected !== U.cards[i].kind) drawCardAt(i);
+    for (let i = 0; i < U.cards.length; i++) if (G.selected === U.cards[i].kind) drawCardAt(i);
+
+    // wave plate
+    const wr = U.waveRect;
+    plate(wr.x, wr.y, wr.w, wr.h, { bg: COLR.bg, bd: COLR.bd });
+    zombieIcon(wr.x + 4 * s, wr.y + 2 * s);
+    text(G.state === 'won' ? 'WON' : (G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + G.wave : 'READY'), wr.x + 13 * s, wr.y + 3.5 * s, COLR.amber, { shadow: '#100e08' });
+
+    // level progress, bottom-right
+    progressBar();
+
+    // banner
+    if (U.msg) {
+      const m = U.msg, a = Math.min(1, m.t / .22, Math.max(0, (m.dur - m.t) / .55));
+      let ts = m.big ? Math.min(2 * s, Math.round(s * 1.5)) : s;
+      while (ts > 1 && PX.width(m.text) * ts > W * .82) ts--;
+      const tw = PX.width(m.text) * ts, bw = tw + 12 * s, bh = ts * 7 + 10 * s;
+      const bx = (W - bw) / 2, by = H * .19;
+      plate(bx, by, bw, bh, { bd: COLR.bdHi, bg: 'rgba(8,12,9,.9)', alpha: a * .95 });
+      PX.draw(c, m.text, W / 2, by + 5 * s, ts, m.big ? '#ffd97a' : COLR.tx, { align: 'center', shadow: '#100e08', alpha: a });
+    }
+
+    // hint / tooltip
+    if (G.state === 'play' && !G.paused) {
+      if (U.hoverCard >= 0) {
+        const kind = U.cards[U.hoverCard].kind, def = PLANT[kind];
+        const label = def.name + ' · ' + def.cost + ' SUN';
+        const bw = PX.width(label) * s + 10 * s, bx = (W - bw) / 2, by = H - 17 * s;
+        plate(bx, by, bw, 12 * s, { bg: 'rgba(8,12,9,.88)', bd: COLR.bd });
+        text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
+      } else if (U.hoverShovel) {
+        const label = 'SHOVEL · DIG UP A PLANT';
+        const bw = PX.width(label) * s + 10 * s, bx = (W - bw) / 2, by = H - 17 * s;
+        plate(bx, by, bw, 12 * s, { bg: 'rgba(8,12,9,.88)', bd: COLR.bd });
+        text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
+      } else if (U.hoverLevel) {
+        const label = 'GO TO THE ' + LEVELS[nextLevel(G.level)].name + ' LEVEL';
+        const bw = PX.width(label) * s + 10 * s, bx = (W - bw) / 2, by = H - 17 * s;
+        plate(bx, by, bw, 12 * s, { bg: 'rgba(8,12,9,.88)', bd: COLR.bd });
+        text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
+      } else if (U.hoverPage) {
+        const label = 'SEED PAGE ' + ((G.cardPage || 0) + 1) + ' · ' + pageName() + ' PLANTS · TAB';
+        const bw = PX.width(label) * s + 10 * s, bx = (W - bw) / 2, by = H - 17 * s;
+        plate(bx, by, bw, 12 * s, { bg: 'rgba(8,12,9,.88)', bd: COLR.bd });
+        text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
+      } else if (U.hoverView >= 0) {
+        const id = U.viewBtns[U.hoverView].id;
+        const label = id === 'orbit'
+          ? (CAM.orbitOn ? 'LOOK ON · LEFT-DRAG ROTATES' : 'LOOK OFF · LEFT-DRAG IS LOCKED')
+          : (id === 'reset' ? 'RESET THE VIEW' : (id === 'in' ? 'ZOOM IN' : 'ZOOM OUT'));
+        const bw = PX.width(label) * s + 10 * s, bx = (W - bw) / 2, by = H - 17 * s;
+        plate(bx, by, bw, 12 * s, { bg: 'rgba(8,12,9,.88)', bd: COLR.bd });
+        text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
+      } else if (U.hintT > 0) {
+        const a = Math.min(1, U.hintT / 2.5);
+        const one = U.touch ? 'TAP A SEED, THEN A LAWN TILE' : 'CLICK A SEED, THEN A LAWN TILE';
+        const two = U.touch ? 'TAP THE SUNS · DEFEND THE HOUSE' : 'COLLECT SUN · P PAUSE · M MUTE · O LOOK';
+        const three = U.touch ? 'DRAG TO LOOK · PINCH TO ZOOM' : 'DRAG ORBITS · WHEEL ZOOMS · F RESETS';
+        let hs = s;
+        while (hs > 1 && Math.max(PX.width(one), PX.width(two), PX.width(three)) * hs + 10 * s > W * .96) hs--;
+        const bw = Math.max(PX.width(one), PX.width(two), PX.width(three)) * hs + 10 * s, bx = (W - bw) / 2;
+        const bh = 30 * hs + 4 * s;
+        let by = H - 30 * hs - 8 * s;
+        // Keep the toast clear of the wave rail in the corner.
+        if (U.progRect && bx + bw > U.progRect.x - 4 * s && by + bh > U.progRect.y - 3 * s)
+          by = U.progRect.y - bh - 3 * s;
+        plate(bx, by, bw, bh, { bg: 'rgba(8,12,9,.82)', bd: COLR.bd, alpha: a });
+        PX.draw(c, one, W / 2, by + 2 * s, hs, COLR.tx, { align: 'center', alpha: a });
+        PX.draw(c, two, W / 2, by + 10 * hs + 2 * s, hs, COLR.dim, { align: 'center', alpha: a * .9 });
+        PX.draw(c, three, W / 2, by + 20 * hs + 2 * s, hs, COLR.dim, { align: 'center', alpha: a * .9 });
+      }
+    }
+
+    // flying suns
+    for (const coin of U.coins) {
+      const u = easeInOut(coin.t / coin.dur);
+      const x = lerp(coin.x, U.sunTarget.x, u), y = lerp(coin.y, U.sunTarget.y, u) - Math.sin(u * PI) * 40 * s;
+      sunIcon(x, y, 4 * s);
+    }
+
+    // suns waiting on the lawn: a ring drains until the auto-collect
+    if (G.state === 'play') {
+      const upp = R.dh / R.viewH, rad = .74 * upp;
+      if (rad > 6) for (const sun of G.suns) {
+        if (!sun.landed) continue;
+        const p = proj(sun.x, sun.y, sun.z);
+        const left = clamp(1 - sun.auto / SUN_AUTO, 0, 1);
+        c.lineWidth = Math.max(1, Math.round(s * .6));
+        c.strokeStyle = 'rgba(8,12,9,.3)';
+        c.beginPath(); c.arc(p.x, p.y, rad, 0, TAU); c.stroke();
+        c.strokeStyle = left < .25 ? '#ff9a4a' : '#ffd97a';
+        c.beginPath(); c.arc(p.x, p.y, rad, -HPI, -HPI + TAU * left); c.stroke();
+      }
+    }
+
+    // Gravestone health, shown once a stone has been chipped.
+    if (G.state === 'play') for (const gv of G.graves) {
+      if (gv.hp >= gv.maxHp) continue;
+      const p = proj(gv.x, gv.barY || 1.95, gv.z);
+      const w = 18 * s, h = Math.max(2, 2 * s), x = p.x - w / 2, y = p.y;
+      c.fillStyle = 'rgba(8,12,9,.72)'; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      c.fillStyle = '#9fd08a'; c.fillRect(Math.round(x), Math.round(y), Math.round(w * clamp(gv.hp / gv.maxHp, 0, 1)), Math.round(h));
+    }
+
+    if (G.paused && G.state === 'play') {
+      c.fillStyle = 'rgba(4,8,6,.34)'; c.fillRect(0, 0, W, H);
+      const bw = 74 * s, bh = 32 * s, bx = (W - bw) / 2, by = H * .4;
+      plate(bx, by, bw, bh, { bd: COLR.bdHi, bg: 'rgba(8,12,9,.95)' });
+      text('PAUSED', W / 2, by + 7 * s, '#ffd97a', { align: 'center', shadow: '#100e08' });
+      text('P TO RESUME', W / 2, by + 19 * s, COLR.dim, { align: 'center' });
+    }
+
+    if (G.state === 'over' || G.state === 'won') {
+      const won = G.state === 'won', lv = G.level | 0, nl = nextLevel(lv);
+      const a = Math.min(.6, U.overT * .9);
+      c.fillStyle = 'rgba(4,7,5,' + a + ')'; c.fillRect(0, 0, W, H);
+      const pw = Math.min(150 * s, W - 14 * s), ph = 76 * s, px = (W - pw) / 2, py = H * .32;
+      plate(px, py, pw, ph, { bd: COLR.bdHi, bg: 'rgba(8,12,9,.96)' });
+      const title = won ? LEVELS[lv].win : 'HOUSE OVERRUN';
+      let ts = 2 * s; while (ts > 1 && PX.width(title) * ts > pw - 16 * s) ts--;
+      PX.draw(c, title, W / 2, py + 9 * s, ts, '#ffd97a', { align: 'center', shadow: '#100e08' });
+      const sub = won
+        ? 'ALL ' + MAX_WAVE + ' ' + LEVELS[lv].name + ' WAVES SURVIVED'
+        : 'WAVE ' + G.wave + ' · BEST ' + G.best;
+      text(sub, W / 2, py + 27 * s, COLR.tx, { align: 'center' });
+      text(won ? 'BEST ' + G.best : 'THE LAWN IS LOST', W / 2, py + 38 * s, COLR.dim, { align: 'center' });
+      const bh = 15 * s, by = py + 48 * s;
+      if (won) {
+        const bw = 66 * s, gap = 8 * s, bx = (W - (bw * 2 + gap)) / 2;
+        U.nextRect = { x: bx, y: by, w: bw, h: bh };
+        U.restartRect = { x: bx + bw + gap, y: by, w: bw, h: bh };
+        plate(bx, by, bw, bh, { bd: U.hoverNext ? COLR.bdHi : COLR.bd, bg: COLR.bg2, hi: U.hoverNext ? PKT.goldHi : '#8b6f35' });
+        text(LEVELS[nl].name, bx + bw / 2, by + 4.5 * s, U.hoverNext ? '#ffd97a' : COLR.amber, { align: 'center', shadow: '#100e08' });
+        plate(bx + bw + gap, by, bw, bh, { bd: U.hoverRestart ? COLR.bdHi : COLR.bd, bg: COLR.bg2, hi: U.hoverRestart ? 'rgba(232,176,74,.3)' : null });
+        text('RESTART', bx + bw + gap + bw / 2, by + 4.5 * s, COLR.amber, { align: 'center', shadow: '#100e08' });
+        text('N OR CLICK', W / 2, py + 66 * s, COLR.dim, { align: 'center', alpha: .75 });
+      } else {
+        U.nextRect = null;
+        const bw = 88 * s, bx = (W - bw) / 2;
+        U.restartRect = { x: bx, y: by, w: bw, h: bh };
+        plate(bx, by, bw, bh, { bd: U.hoverRestart ? COLR.bdHi : COLR.bd, bg: COLR.bg2, hi: '#8b6f35' });
+        text('RESTART', W / 2, by + 4.5 * s, COLR.amber, { align: 'center', shadow: '#100e08' });
+        text('R OR CLICK', W / 2, py + 66 * s, COLR.dim, { align: 'center', alpha: .75 });
+      }
+    } else { U.nextRect = null; }
+
+    if (AU.muted) text('SOUND OFF', 6 * s, H - 10 * s, COLR.dim, { alpha: .7 });
+
+    if (U.viewBtns) for (let i = 0; i < U.viewBtns.length; i++) {
+      const b = U.viewBtns[i], hov = U.hoverView === i, on = b.id === 'orbit' && CAM.orbitOn;
+      plate(b.x, b.y, b.w, b.h, { bg: COLR.bg, bd: on ? COLR.bdHi : (hov ? COLR.bdHi : COLR.bd), hi: on ? COLR.amber : null });
+      if (b.id === 'orbit') orbitIcon(b.x + b.w / 2, b.y + b.h / 2, s, CAM.orbitOn);
+      else {
+        const label = b.id === 'in' ? '+' : (b.id === 'out' ? '-' : 'F');
+        PX.draw(c, label, b.x + Math.round(b.w / 2), b.y + Math.round(b.h / 2 - 3.5 * s), s, hov ? '#ffd97a' : COLR.dim, { align: 'center' });
+      }
+    }
+  }
+  function sf(x) { return Math.round(x); }
+
+  return {
+    init, update, draw, camKeys, reset, setPage, banner, clearBanner, deny, clearHover, sunFly, proj, U, layout,
+    get ready() { return UI_READY; },
+  };
+})();
