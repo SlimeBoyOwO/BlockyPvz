@@ -18,9 +18,12 @@ export const cellRow = (z: number) => Math.round(z / LAWN.cell + (LAWN.rows - 1)
 export const MAX_WAVE = 10;
 export const PEA_CAP = 160;
 export const SUN_AUTO = 5;
-export const LEVEL_COUNT = 3;
+export const LEVEL_COUNT = 4;
 export const nextLevel = (l: number) => ((l | 0) + 1) % LEVEL_COUNT;
-export const levelName = (l: number) => ['DAY', 'NIGHT', 'EGYPT'][((l | 0) % LEVEL_COUNT + LEVEL_COUNT) % LEVEL_COUNT];
+export const levelName = (l: number) => ['DAY', 'NIGHT', 'EGYPT', 'POOL'][((l | 0) % LEVEL_COUNT + LEVEL_COUNT) % LEVEL_COUNT];
 
 export const BEST_KEY = (level: number) =>
-  level === 1 ? 'lawnwatch.bestNight' : level === 2 ? 'lawnwatch.bestEgypt' : 'lawnwatch.best';
+  level === 1 ? 'lawnwatch.bestNight'
+    : level === 2 ? 'lawnwatch.bestEgypt'
+      : level === 3 ? 'lawnwatch.bestPool'
+        : 'lawnwatch.best';

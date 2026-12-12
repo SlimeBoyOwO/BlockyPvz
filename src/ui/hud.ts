@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PI, TAU, HPI, clamp, lerp, easeInOut, swapRemove } from '../core/math';
 import { LAWN, MAX_WAVE, SUN_AUTO } from '../core/config';
-import { LEVELS, nextLevel } from '../content/levels';
+import { LEVELS, nextLevel, waveLabel } from '../content/levels';
 import { PLANT, CARD_PAGES } from '../content/plants';
 import { G } from '../sim/state';
 import { R } from '../render/state';
@@ -145,7 +145,7 @@ export const UI = (() => {
     const cssMin = Math.min(R.dw, R.dh) / R.dpr;
     let s = clamp(Math.round(3 * R.dpr * clamp(cssMin / 820, .82, 1.14)), 2, 5);
     const n = deck().length;
-    const waveStr = G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + G.wave : 'READY';
+    const waveStr = waveLabel(G.level, G.wave);
     // The whole bank fits on one row on a wide screen; when it cannot, it
     // wraps into two rows.  The HUD only shrinks when even the wrapped bank
     // would run off the screen, so phone cards stay as large as they can.
@@ -513,7 +513,7 @@ export const UI = (() => {
     P(mx - hw / 4 + Math.round(s * .3), my, Math.max(1, Math.round(s * .5)), s, '#15130f');
     P(mx + hw / 4 - Math.round(s * .7), my, Math.max(1, Math.round(s * .5)), s, '#15130f');
     P(mx - hw / 4, my + 2 * s, hw / 2, s, '#3a2e28');
-    const pv = G.state === 'won' ? 'CLEAR' : (G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + Math.min(G.wave, MAX_WAVE) + '/' + MAX_WAVE : 'READY');
+    const pv = G.state === 'won' ? 'CLEAR' : (G.wave ? waveLabel(G.level, Math.min(G.wave, MAX_WAVE)) + '/' + MAX_WAVE : 'READY');
     const cs = Math.max(1, s - 2);
     PX.draw(c, pv, x + 5 * s, y + h - 3 * s - 7 * cs, cs, G.state === 'won' ? PKT.goldHi : COLR.dim, { shadow: '#100e08' });
     if (G.best > 0) PX.draw(c, 'BEST ' + G.best, x + w - 5 * s, y + h - 3 * s - 7 * cs, cs, COLR.dim, { align: 'right', alpha: .75 });
@@ -612,7 +612,7 @@ export const UI = (() => {
       banner, clearBanner, deny, sunFly, clearHover,
       resetUI: reset,
       bannerForWave(level, wave) {
-        banner(wave === MAX_WAVE ? 'FINAL WAVE' : (level === 1 ? 'NIGHT WAVE ' : level === 2 ? 'EGYPT WAVE ' : 'WAVE ') + wave, 2.1, wave % 5 === 0 || wave === MAX_WAVE ? 1 : 0);
+        banner(wave === MAX_WAVE ? 'FINAL WAVE' : (level === 1 ? 'NIGHT ' : level === 2 ? 'EGYPT ' : level === 3 ? 'POOL ' : '') + 'WAVE ' + wave, 2.1, wave % 5 === 0 || wave === MAX_WAVE ? 1 : 0);
       },
     });
     layout(); UI_READY = true;
@@ -791,7 +791,7 @@ export const UI = (() => {
     const wr = U.waveRect;
     plate(wr.x, wr.y, wr.w, wr.h, { bg: COLR.bg, bd: COLR.bd });
     zombieIcon(wr.x + 4 * s, wr.y + 2 * s);
-    text(G.state === 'won' ? 'WON' : (G.wave ? (G.level === 1 ? 'NIGHT ' : (G.level === 2 ? 'EGYPT ' : 'WAVE ')) + G.wave : 'READY'), wr.x + 13 * s, wr.y + 3.5 * s, COLR.amber, { shadow: '#100e08' });
+    text(G.state === 'won' ? 'WON' : waveLabel(G.level, G.wave), wr.x + 13 * s, wr.y + 3.5 * s, COLR.amber, { shadow: '#100e08' });
 
     // level progress, bottom-right
     progressBar();

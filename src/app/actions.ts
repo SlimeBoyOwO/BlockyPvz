@@ -4,7 +4,7 @@ import { loadBest } from '../core/storage';
 import { COL } from '../core/palette';
 import { sfx } from '../platform/audio';
 import { PLANT } from '../content/plants';
-import { LEVELS } from '../content/levels';
+import { LEVELS, isWaterRow } from '../content/levels';
 import { WORLD, setLevelLook, abortWorldTransition, worldCrumble, applyLevelVisibility } from '../render/world';
 import { HOOKS } from './hooks';
 import { SIM, VIEW } from './runtime';
@@ -87,8 +87,10 @@ export function shovelAt(row: number, col: number): boolean {
     HOOKS.deny();
     return false;
   }
-  SIM.killPlant(p);
-  SIM.fx.burst(p.x, 0.22, p.z, 10, COL.earthD, 2.1, 0.1, 0.65, { grav: 7 });
+  // A plant on a lily pad is dug up first; the pad stays behind.
+  const top = p.rider || p;
+  SIM.killPlant(top);
+  SIM.fx.burst(top.x, 0.22, top.z, 10, COL.earthD, 2.1, 0.1, 0.65, { grav: 7 });
   sfx('dig');
   return true;
 }
@@ -98,7 +100,14 @@ export function tryPlant(row: number, col: number): boolean {
   if (row < 0 || row >= LAWN.rows || col < 0 || col >= LAWN.cols) return false;
   const kind = G.selected, def = PLANT[kind];
   if (!def) return false;
-  if (G.grid[row][col]) {
+  const cell = G.grid[row][col];
+  const pad = cell && cell.kind === 'lily' ? cell : null;
+  if (cell && (kind === 'lily' || !pad || pad.rider)) {
+    HOOKS.deny();
+    return false;
+  }
+  // Open water only takes a lily pad; other plants need one underneath.
+  if (isWaterRow(G.level, row) ? (kind !== 'lily' && !pad) : kind === 'lily') {
     HOOKS.deny();
     return false;
   }
@@ -115,7 +124,12 @@ export function tryPlant(row: number, col: number): boolean {
   }
   G.sun -= def.cost;
   G.cool[kind] = def.cd;
-  createPlant(SIM, kind, row, col);
+  const p = createPlant(SIM, kind, row, col);
+  if (pad) {
+    p.pad = pad;
+    pad.rider = p;
+    G.grid[row][col] = pad;
+  }
   G.selected = null;
   clearHover();
   sfx('select');

@@ -46,4 +46,5 @@ export const COL = {
   gold: C(0xe8b04a), goldD: C(0xa87a22), teal: C(0x3e8e8a), tealD: C(0x26605e),
   ember: C(0xffb050),
   kernel: C(0xf2c94c), butter: C(0xffe08a), cabbage: C(0x7fb84a), melon: C(0x5e9b3a),
+  water: C(0x3f9ec6), waterD: C(0x1f6f96), waterL: C(0x6cc6df), foam: C(0xe8f6f4),
 };

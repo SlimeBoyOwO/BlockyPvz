@@ -33,6 +33,8 @@ export function createPlant(ctx: SimContext, kind: string, row: number, col: num
     mouthX: def.mouthX || 0.48,
     mouthY: def.mouthY || 0.92,
     grave: null,
+    pad: null,
+    rider: null,
   };
   ctx.state.grid[row][col] = p;
   ctx.state.plants.push(p);

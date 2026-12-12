@@ -22,11 +22,12 @@ import icebomb from './icebomb';
 import doom from './doom';
 import hypno from './hypno';
 import gravebuster from './gravebuster';
+import lily from './lily';
 
 export const PLANT: Record<string, PlantDef> = {
   pea, sun, wall, potato, ice, cherry, repeater, snowpea, chomp,
   sunshroom, puff, fume, scare, sweet, hypno, icebomb, doom, gravebuster,
-  bonk, cabbage, kernel, melon, gatling,
+  bonk, cabbage, kernel, melon, gatling, lily,
 };
 
 export interface SeedPage {
@@ -39,6 +40,7 @@ export const PLANT_PAGES: SeedPage[] = [
   { label: 'DAY', kinds: ['pea', 'sun', 'wall', 'potato', 'ice', 'cherry', 'repeater', 'snowpea', 'chomp'] },
   { label: 'NIGHT', kinds: ['sunshroom', 'puff', 'fume', 'scare', 'sweet', 'hypno', 'icebomb', 'doom', 'gravebuster'] },
   { label: 'EGYPT', kinds: ['sun', 'wall', 'potato', 'ice', 'bonk', 'cabbage', 'kernel', 'melon', 'gatling'] },
+  { label: 'POOL', kinds: ['sun', 'pea', 'wall', 'lily', 'potato', 'ice', 'cherry', 'repeater', 'snowpea'] },
 ];
 
 // Compatibility alias for the HUD and the older tests.

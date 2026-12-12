@@ -9,7 +9,7 @@ import type { FxPort } from './ports';
 
 export type PlantKind =
   | 'shoot' | 'sun' | 'wall' | 'mine' | 'freeze' | 'bomb' | 'chomp' | 'bonk'
-  | 'lob' | 'fume' | 'scare' | 'lure' | 'icebomb' | 'hypno' | 'gravebuster' | 'custom';
+  | 'lob' | 'fume' | 'scare' | 'lure' | 'icebomb' | 'hypno' | 'gravebuster' | 'lily' | 'custom';
 
 export interface PlantDef {
   id: string;
@@ -86,19 +86,21 @@ export interface ZombieDef {
 
 export interface LevelDef {
   id: number;
-  key: 'day' | 'night' | 'egypt';
+  key: 'day' | 'night' | 'egypt' | 'pool';
   name: string;
   title: string;
   win: string;
   rise: string;
   next: string;
-  theme: 'day' | 'night' | 'egypt';
+  theme: 'day' | 'night' | 'egypt' | 'pool';
   page: number;
   startSun: number;
   skyRange: [number, number];
   lamp: number;
   door: number;
   graves: boolean;
+  /** Rows that are open water. Only lily pads may be planted there directly. */
+  waterRows?: number[];
   intro(wave: number): string | null;
   roster(wave: number, rng: Rng): string;
 }
@@ -144,6 +146,10 @@ export interface Plant {
   mouthX: number;
   mouthY: number;
   grave?: Grave | null;
+  /** The lily pad this plant stands on, if any. */
+  pad?: Plant | null;
+  /** The plant standing on this lily pad, if any. */
+  rider?: Plant | null;
 }
 
 export interface Zombie {

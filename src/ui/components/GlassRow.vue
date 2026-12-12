@@ -70,7 +70,7 @@ withDefaults(defineProps<{ title: string; desc?: string; stack?: boolean }>(), {
 
 @media (max-width: 860px) {
   .gr {
-    padding: 13px 16px;
+    padding: 11px 14px;
   }
 }
 </style>

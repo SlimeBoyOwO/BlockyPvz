@@ -260,9 +260,14 @@ function mcHatVoxels(THREE, D, cell, w, h, d, mask) {
 //   headParts part indices put in a pivot group for animation
 //   headPivot pivot position of that group in model units
 function buildMCModel(name: string, opts: any = {}) {
-  const D = MC_DATA;
-  const parts = D && D.models && D.models[name];
+  const parts = MC_DATA && MC_DATA.models && MC_DATA.models[name];
   if (!parts) return null;
+  return buildMCModelParts(parts, opts);
+}
+
+/** Build a model from an inline part list, in the same format as MC_DATA. */
+function buildMCModelParts(parts: any[], opts: any = {}) {
+  const D = MC_DATA;
   const A = mcAssets(THREE);
   const root = new THREE.Group();
   root.name = 'mc:' + name;
@@ -354,4 +359,4 @@ function buildMCModel(name: string, opts: any = {}) {
   return { name, group: root, head, meshes, box, size: box.getSize(new THREE.Vector3()), min: box.min.clone(), max: box.max.clone() };
 }
 
-export { buildMCModel };
+export { buildMCModel, buildMCModelParts };

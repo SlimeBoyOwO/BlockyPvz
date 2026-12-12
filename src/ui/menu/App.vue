@@ -50,6 +50,18 @@ const cards: Card[] = [
       'M12 12.9v7.4',
     ],
   },
+  {
+    key: 'pool',
+    blurb: 'A still backyard pool. Lily pads turn the open water into plantable ground.',
+    roster: 'Walkers, coneheads, buckets, pole vaulters and football.',
+    page: 'P4 · Pool plants. Lily pads make the water plantable.',
+    icon: [
+      'M3 15.5c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
+      'M3 19c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
+      'M12 12.2c1.8-2.8 5.2-3.4 8-1.8-1.8 2.8-5.2 3.4-8 1.8Z',
+      'M12 12.2C10.2 9.4 6.8 8.8 4 10.4c1.8 2.8 5.2 3.4 8 1.8Z',
+    ],
+  },
 ];
 
 const ICONS = {
@@ -604,7 +616,7 @@ refreshMenu();
 
   .lw-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     margin-top: 14px;
   }

@@ -4,6 +4,7 @@ import { R } from '../render/state';
 import { LAWN, cellCol, cellRow, cellX, cellZ } from '../core/config';
 import { HPI } from '../core/math';
 import { graveAt, craterAt } from '../sim/targeting';
+import { isWaterRow } from '../content/levels';
 
 const _rayO = new THREE.Vector3(), _rayD = new THREE.Vector3();
 let HIGHLIGHT: THREE.Mesh | null = null;
@@ -47,11 +48,18 @@ export function pickCell(mx: number, my: number): Cell | null {
 export function setHoverCell(cell: Cell | null) {
   if (!HIGHLIGHT) return;
   const dig = cell && G.shovel && G.state === 'play' && G.grid[cell.row][cell.col];
-  const open = cell && G.state === 'play' && !G.grid[cell.row][cell.col] &&
-    (G.selected === 'gravebuster'
+  let plant = false;
+  if (cell && G.state === 'play' && G.selected) {
+    const kind = G.selected;
+    const cur = G.grid[cell.row][cell.col];
+    const pad = cur && cur.kind === 'lily' ? cur : null;
+    const free = !cur || (pad && !pad.rider && kind !== 'lily');
+    const waterOk = isWaterRow(G.level, cell.row) ? (kind === 'lily' ? !cur : !!pad) : kind !== 'lily';
+    const clear = kind === 'gravebuster'
       ? !!graveAt(G, cell.row, cell.col)
-      : (!graveAt(G, cell.row, cell.col) && !craterAt(G, cell.row, cell.col)));
-  const plant = cell && G.selected && open;
+      : (!graveAt(G, cell.row, cell.col) && !craterAt(G, cell.row, cell.col));
+    plant = !!free && waterOk && clear;
+  }
   const p = dig ? cell : plant ? cell : null;
   HIGHLIGHT.visible = !!p;
   if (p) {

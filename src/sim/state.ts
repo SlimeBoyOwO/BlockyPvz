@@ -66,7 +66,7 @@ export function resetState(level: number): void {
   G.shake = 0;
   G.waveTotal = 0;
   G.waveKilled = 0;
-  G.cardPage = level === 2 ? 2 : level === 1 ? 1 : 0;
+  G.cardPage = level === 3 ? 3 : level === 2 ? 2 : level === 1 ? 1 : 0;
   G.paused = false;
   G.sandT = 0;
 }

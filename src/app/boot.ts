@@ -71,7 +71,7 @@ export function boot() {
   sim.events.on('wave:start', e => HOOKS.bannerForWave(G.level, e.wave));
   sim.events.on('sun:collected', e => HOOKS.sunFly(e.x, e.y, e.z, e.value));
 
-  const level = HASH.egypt ? 2 : HASH.night ? 1 : 0;
+  const level = HASH.egypt ? 2 : HASH.night ? 1 : HASH.pool ? 3 : 0;
   newGame(level);
 
   if (R.dw < R.dh * 0.85) {
@@ -136,6 +136,7 @@ function installTestApi(sim: SimRuntime, view: GameView) {
     startNight() { startLevelTransition(1); },
     startDay() { startLevelTransition(0); },
     startEgypt() { startLevelTransition(2); },
+    startPool() { startLevelTransition(3); },
     setNightLook(level: any, instant: any) { setLevelLook(level ? 1 : 0, instant); },
     setLevelLook,
     applyCamera,

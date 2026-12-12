@@ -5,7 +5,7 @@ import { HPI, PI, TAU } from '../core/math';
 import { R, MAT } from './state';
 import { COL } from './palette';
 import { Soup, L_EARTH, L_LEAF, L_PLASTER } from './gfx';
-import { buildMCModel } from './mcbuild';
+import { buildMCModel, buildMCModelParts } from './mcbuild';
 import { makeBlob } from './scenery';
 import { CAM } from './camera';
 
@@ -35,7 +35,30 @@ export const MC_PLANT: Record<string, { name: string; scale: number; headParts: 
   doom: { name: '毁灭菇', scale: 0.95, headParts: [1], pivot: [0, 1.0414, 0] },
   hypno: { name: '魅惑菇', scale: 0.9, headParts: [1], pivot: [0, 1.4832, 0] },
   gravebuster: { name: '墓碑吞噬者', scale: 0.85, headParts: [0], pivot: [0, 1.1875, 0] },
+  lily: { name: '莲叶', scale: 0.67, headParts: [14], pivot: [-0.5, 0.46, -0.42] },
 };
+
+// A lily pad in the same block-and-player-head idiom as the other plants:
+// a thick ring of green slabs, a block face, and a small pink lotus head.
+const LILY_PARTS: any[] = [
+  // A darker, slightly smaller underside gives the pad real thickness.
+  { t: 'GREEN_CONCRETE', p: [0, 0.06, 0], q: [0, 0, 0, 1], s: [1.1, 0.08, 1.1] },
+  { t: 'LIME_CONCRETE', p: [0, 0.19, 0], q: [0, 0, 0, 1], s: [1.25, 0.2, 1.25] },
+  { t: 'GREEN_TERRACOTTA', p: [0, 0.19, 0.83], q: [0, 0, 0, 1], s: [1.0, 0.2, 0.5] },
+  { t: 'GREEN_TERRACOTTA', p: [0.3, 0.19, -0.83], q: [0, 0, 0, 1], s: [0.7, 0.2, 0.5] },
+  { t: 'GREEN_TERRACOTTA', p: [0.83, 0.19, 0], q: [0, 0, 0, 1], s: [0.5, 0.2, 1.0] },
+  { t: 'GREEN_TERRACOTTA', p: [-0.83, 0.19, 0], q: [0, 0, 0, 1], s: [0.5, 0.2, 1.0] },
+  { t: 'GREEN_TERRACOTTA', p: [0.72, 0.19, 0.72], q: [0, 0, 0, 1], s: [0.62, 0.2, 0.62] },
+  { t: 'GREEN_TERRACOTTA', p: [-0.72, 0.19, 0.72], q: [0, 0, 0, 1], s: [0.62, 0.2, 0.62] },
+  { t: 'GREEN_TERRACOTTA', p: [0.72, 0.19, -0.72], q: [0, 0, 0, 1], s: [0.62, 0.2, 0.62] },
+  // Big friendly eyes and a little smile, in the same block idiom as the plants.
+  { t: 'WHITE_CONCRETE', p: [-0.17, 0.305, 0.66], q: [0, 0, 0, 1], s: [0.3, 0.06, 0.24] },
+  { t: 'WHITE_CONCRETE', p: [0.17, 0.305, 0.66], q: [0, 0, 0, 1], s: [0.3, 0.06, 0.24] },
+  { t: 'BLACK_CONCRETE', p: [-0.11, 0.33, 0.7], q: [0, 0, 0, 1], s: [0.13, 0.045, 0.11] },
+  { t: 'BLACK_CONCRETE', p: [0.11, 0.33, 0.7], q: [0, 0, 0, 1], s: [0.13, 0.045, 0.11] },
+  { t: 'BLACK_CONCRETE', p: [0, 0.31, 0.84], q: [0, 0, 0, 1], s: [0.18, 0.04, 0.05] },
+  { t: 'PLAYER_HEAD', p: [-0.5, 0.46, -0.42], q: [0, 0.223, 0, 0.975], s: [1.0, 0.78, 1.0], h: 44 },
+];
 export const CLASSIC_MODELS = !!HASH.classic;
 
 export interface PlantView {
@@ -129,6 +152,7 @@ export function initPlantTemplates() {
     PGEO.mound = S.build();
   }
   for (const kind in MC_PLANT) {
+    if (kind === 'lily') continue;
     const def = MC_PLANT[kind];
     try {
       const m = buildMCModel(def.name, { scale: def.scale, headParts: def.headParts, headPivot: def.pivot });
@@ -136,6 +160,14 @@ export function initPlantTemplates() {
     } catch (e) {
       console.warn('MC model failed', def.name, e);
     }
+  }
+  try {
+    const lily = buildMCModelParts(LILY_PARTS, {
+      scale: MC_PLANT.lily.scale, headParts: MC_PLANT.lily.headParts, headPivot: MC_PLANT.lily.pivot,
+    });
+    if (lily) MC_TEMPLATE.lily = lily;
+  } catch (e) {
+    console.warn('MC model failed', '莲叶', e);
   }
   // The sweet potato reuses the potato body without its fuse, washed rose.
   {
@@ -237,7 +269,10 @@ export function createPlantView(p: Plant): PlantView {
     g.add(stem, head);
     view = { group: g, head, headBase: head.position.clone(), mcS: 1, mc: false, baseY, baseZ } as PlantView;
   }
-  g.add(makeBlob(kind === 'wall' || kind === 'sweet' ? 1.5 : (kind === 'cherry' || kind === 'chomp' || kind === 'doom' ? 1.7 : 1.0), 0.5));
+  if (p.pad) g.position.y = 0.12;
+  if (kind !== 'lily') {
+    g.add(makeBlob(kind === 'wall' || kind === 'sweet' ? 1.5 : (kind === 'cherry' || kind === 'chomp' || kind === 'doom' ? 1.7 : 1.0), 0.5));
+  }
   R.scene!.add(g);
   return view;
 }
@@ -329,6 +364,9 @@ export function animatePlantView(v: PlantView, p: Plant, dt: number) {
     v.head.rotation.z = Math.sin(p.t * 14) * 0.2;
     v.head.rotation.x = Math.sin(p.t * 9) * 0.14;
     v.head.scale.setScalar(1 + Math.sin(p.t * 20) * 0.05);
+  } else if (kind === 'lily') {
+    v.head.rotation.y = Math.sin(p.t * 0.8 + p.phase) * 0.2;
+    v.head.rotation.z = Math.sin(p.t * 1.3 + p.phase) * 0.04;
   } else if (kind === 'wall') {
     v.head.rotation.z = Math.sin(p.t * 1.3 + p.phase) * 0.018;
     v.head.scale.set(1 + p.wobble * 0.05, 1 - p.wobble * 0.06, 1 + p.wobble * 0.05);

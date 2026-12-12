@@ -8,6 +8,7 @@ import { Soup, L_GRASS, L_EARTH, L_WOOD, L_PLASTER, L_STONE, L_LEAF, fxBurst } f
 import { MC_ASSET } from './mcbuild';
 import { initSunGeo } from './scenery';
 import { LEVEL_COUNT } from '../content/levels';
+import { POOL_WATER_ROWS } from '../content/levels/pool';
 import { G } from '../sim/state';
 import { sfx } from '../platform/audio';
 
@@ -16,8 +17,9 @@ import { sfx } from '../platform/audio';
 export const WORLD: any = {
   group: null, lamp: null, door: null, glows: [],
   meadowDay: null, meadowNight: null, egyptGroup: null, egyptGlows: [],
+  poolGroup: null,
   woods: null, streetMesh: null, streetGlow: null, fence: null,
-  lights: {}, night: false, egypt: false, level: 0,
+  lights: {}, night: false, egypt: false, pool: false, level: 0,
   trans: null, split: null, glowList: [],
 };
 const WRNG = makeRng(0xBEEF);
@@ -535,6 +537,62 @@ function buildEgypt() {
   WORLD.group.add(gl);
 }
 
+// The backyard pool: blue tiles under a gently swaying transparent surface,
+// foam lane ropes between the water lanes, and a stone coping around it.
+function buildPool() {
+  const S = new Soup(), W = new Soup();
+  const rows = POOL_WATER_ROWS;
+  const z0 = cellZ(rows[0]) - LAWN.cell / 2;
+  const z1 = cellZ(rows[rows.length - 1]) + LAWN.cell / 2;
+  const half = LAWN.cell / 2;
+  for (const r of rows) {
+    for (let c = 0; c < LAWN.cols; c++) {
+      const x = cellX(c), z = cellZ(r);
+      const k = (r + c) % 2 ? 0.1 : 0;
+      S.quad([x - half, 0.022, z - half], [x - half, 0.022, z + half],
+        [x + half, 0.022, z + half], [x + half, 0.022, z - half],
+        mixC(COL.waterD, COL.water, 0.4 + k + h2(c, r, 7) * 0.14), L_STONE, 0.26, { uvs: 0.5, jit: 0.02 });
+      W.quad([x - half, 0.078, z - half], [x - half, 0.078, z + half],
+        [x + half, 0.078, z + half], [x + half, 0.078, z - half],
+        mixC(COL.water, COL.waterL, 0.16 + h2(c, r, 9) * 0.22), L_STONE, 0.12,
+        { uvs: 0.5, sway: 0.55, jit: 0 });
+    }
+  }
+  // Foam lane ropes between the four water lanes.
+  for (let i = 1; i < rows.length; i++) {
+    const z = (cellZ(rows[i - 1]) + cellZ(rows[i])) / 2;
+    for (let x = -LAWN_W / 2 + 0.6; x < LAWN_W / 2 - 0.4; x += 1.55) {
+      S.box(0.62, 0.045, 0.07, x, 0.1, z, COL.foam, { l: L_PLASTER, rough: 0.45, jit: 0.03 });
+    }
+  }
+  // Stone coping on all four sides.
+  S.box(LAWN_W + 0.5, 0.16, 0.34, 0, 0.08, z0 - 0.17, COL.stoneL, { l: L_STONE, uvs: 1 });
+  S.box(LAWN_W + 0.5, 0.16, 0.34, 0, 0.08, z1 + 0.17, COL.stoneL, { l: L_STONE, uvs: 1 });
+  S.box(0.34, 0.16, z1 - z0 + 0.68, -LAWN_W / 2 - 0.17, 0.08, (z0 + z1) / 2, COL.stoneL, { l: L_STONE, uvs: 1 });
+  S.box(0.34, 0.16, z1 - z0 + 0.68, LAWN_W / 2 + 0.17, 0.08, (z0 + z1) / 2, COL.stoneL, { l: L_STONE, uvs: 1 });
+  S.box(LAWN_W + 0.2, 0.035, 0.05, 0, 0.17, z0 + 0.02, COL.stoneD, { l: L_STONE, uvs: 1, jit: 0 });
+  S.box(LAWN_W + 0.2, 0.035, 0.05, 0, 0.17, z1 - 0.02, COL.stoneD, { l: L_STONE, uvs: 1, jit: 0 });
+
+  const mesh = worldMesh(S, true, 8);
+  mesh.userData.noSplit = true;
+  const waterMat = MAT.world.clone();
+  waterMat.transparent = true;
+  waterMat.opacity = 0.72;
+  waterMat.depthWrite = false;
+  waterMat.metalness = 0.08;
+  waterMat.onBeforeCompile = MAT.world.onBeforeCompile;
+  waterMat.customProgramCacheKey = MAT.world.customProgramCacheKey;
+  const water = new THREE.Mesh(W.build(), waterMat);
+  water.castShadow = false;
+  water.receiveShadow = true;
+  water.userData.noSplit = true;
+  const group = new THREE.Group();
+  group.add(mesh, water);
+  group.visible = false;
+  WORLD.poolGroup = group;
+  WORLD.group.add(group);
+}
+
 export function initWorld() {
   WORLD.group = new THREE.Group();
   R.scene.add(WORLD.group);
@@ -547,6 +605,7 @@ export function initWorld() {
   buildMeadowDay();
   buildMeadowNight();
   buildEgypt();
+  buildPool();
   initLights();
   initSunGeo();
   initWorldShatter();
@@ -579,9 +638,10 @@ const EGYPT_CLEAR = new THREE.Color(.052, .030, .014);
 // sand, with the green woods, fence and street cleared for Egypt.
 export function applyLevelVisibility() {
   const lv = WORLD.level | 0, trans = !!WORLD.trans;
-  if (WORLD.meadowDay) WORLD.meadowDay.visible = lv === 0 && !trans;
+  if (WORLD.meadowDay) WORLD.meadowDay.visible = (lv === 0 || lv === 3) && !trans;
   if (WORLD.meadowNight) WORLD.meadowNight.visible = lv === 1 && !trans;
   if (WORLD.egyptGroup) WORLD.egyptGroup.visible = lv === 2 && !trans;
+  if (WORLD.poolGroup) WORLD.poolGroup.visible = lv === 3 && !trans;
   const green = lv !== 2;
   if (WORLD.woods) WORLD.woods.visible = green;
   if (WORLD.streetMesh) WORLD.streetMesh.visible = green;
@@ -593,6 +653,7 @@ export function setLevelLook(level, instant) {
   WORLD.level = level;
   WORLD.night = level === 1;
   WORLD.egypt = level === 2;
+  WORLD.pool = level === 3;
   const L = WORLD.lights;
   if (L.hemi) {
     if (level === 1) {

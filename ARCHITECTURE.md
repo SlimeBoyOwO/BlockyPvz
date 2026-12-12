@@ -85,9 +85,11 @@ interface SimContext {
 
 ## Content registry
 
-- `content/plants/index.ts` exports `PLANT` (id → definition) and `PLANT_PAGES` (the three seed pages).
+- `content/plants/index.ts` exports `PLANT` (id → definition) and `PLANT_PAGES` (the four seed pages).
 - `content/zombies/index.ts` exports `ZOMBIE_TYPES` (id → definition).
-- `content/levels/index.ts` exports `LEVELS` (day, night, Egypt), each with a roster function and wave intro.
+- `content/levels/index.ts` exports `LEVELS` (day, night, Egypt, pool), each with a roster function and wave intro.
+
+A level may mark lanes as open water (`waterRows`). Only a lily pad can be planted directly on those rows. `Plant.pad` and `Plant.rider` link a plant to the pad beneath it; `grid` keeps the pad as the cell's base, so digging up the rider leaves the pad behind and zombies skip a pad while something is planted on it.
 
 A `PlantDef` carries both tuning and a behaviour:
 
@@ -170,7 +172,7 @@ The output has no dynamic imports, no external fonts and no network requests, so
 
 1. Create `src/content/plants/<id>.ts` exporting a `PlantDef`.
 2. Import it in `src/content/plants/index.ts` and add it to `PLANT`.
-3. Add the id to a page in `PLANT_PAGES`.
+3. Add the id to a page in `PLANT_PAGES` (page 3 is the pool page).
 4. Add its model mapping to `MC_PLANT` in `src/render/plant-models.ts` (BDEngine name, scale, head parts, pivot).
 5. Add an icon yaw in `src/render/icons.ts` if the default angle is wrong.
 6. If it needs a new mechanic, add a behaviour factory in `behaviors.ts` using only `SimContext`.

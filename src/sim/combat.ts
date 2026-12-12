@@ -82,7 +82,20 @@ export function hurtPlant(ctx: SimContext, p: Plant, dmg: number, by?: Zombie): 
 export function killPlant(ctx: SimContext, p: Plant): void {
   if (p.dead) return;
   p.dead = true;
-  ctx.state.grid[p.row][p.col] = null;
+  const cell = ctx.state.grid[p.row][p.col];
+  if (p.pad) {
+    // The rider is gone; the lily pad underneath stays in the cell.
+    const pad = p.pad;
+    p.pad = null;
+    if (!pad.dead) {
+      pad.rider = null;
+      if (cell === p || !cell) ctx.state.grid[p.row][p.col] = pad;
+    }
+  } else {
+    if (p.rider && !p.rider.dead) killPlant(ctx, p.rider);
+    p.rider = null;
+    if (cell === p) ctx.state.grid[p.row][p.col] = null;
+  }
   if (p.def.kind === 'lure') for (const z of ctx.state.zombies) if (z.lure === p) z.lure = null;
   const i = ctx.state.plants.indexOf(p);
   if (i >= 0) swapRemove(ctx.state.plants, i);

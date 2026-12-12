@@ -112,7 +112,7 @@ export function updateZombies(ctx: SimContext, dt: number): void {
     }
     if (!target) {
       for (const p of ctx.state.plants) {
-        if (p.dead || p.row !== z.row) continue;
+        if (p.dead || p.row !== z.row || p.rider) continue;
         const d = z.x - p.x;
         if (d >= -0.08 && d < 0.6 && p.x > bx) { bx = p.x; target = p; }
       }

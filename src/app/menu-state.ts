@@ -11,13 +11,13 @@ const last = (() => {
 
 export const menuState = reactive({
   open: !SKIP_MENU,
-  level: HASH.egypt ? 2 : HASH.night ? 1 : last,
-  best: [loadBest(0), loadBest(1), loadBest(2)],
+  level: HASH.egypt ? 2 : HASH.night ? 1 : HASH.pool ? 3 : last,
+  best: [loadBest(0), loadBest(1), loadBest(2), loadBest(3)],
   muted: AU.muted,
 });
 
 export function refreshMenu() {
-  menuState.best = [loadBest(0), loadBest(1), loadBest(2)];
+  menuState.best = [loadBest(0), loadBest(1), loadBest(2), loadBest(3)];
   menuState.muted = AU.muted;
 }
 

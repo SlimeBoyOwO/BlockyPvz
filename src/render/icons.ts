@@ -69,7 +69,7 @@ function buildPlantIcons() {
     pea: 45, sun: 90, wall: 90, potato: 90, ice: 90, cherry: 45, repeater: 45, snowpea: 45, chomp: 90,
     sunshroom: 90, puff: 60, fume: 90, scare: 60,
     sweet: 90, icebomb: 90, doom: 90, hypno: 60, gravebuster: 90,
-    bonk: 90, cabbage: 60, kernel: 60, melon: 60, gatling: 45,
+    bonk: 90, cabbage: 60, kernel: 60, melon: 60, gatling: 45, lily: 60,
   };
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const upW = new THREE.Vector3(0, 1, 0), elev = (27 * PI) / 180;
