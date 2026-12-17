@@ -2,9 +2,9 @@ import { MC_DATA } from '../render/mcdata';
 import { MC_ASSET } from '../render/mcbuild';
 import * as THREE from 'three';
 import { menuState } from '../app/menu-state';
-import { PI, TAU, HPI, clamp, lerp, easeInOut, swapRemove } from '../core/math';
+import { PI, TAU, clamp, lerp, easeInOut, swapRemove } from '../core/math';
 import { tracks, moveCart } from '../sim/carts';
-import { cellX, cellZ, LAWN, maxWaveFor, SUN_AUTO } from '../core/config';
+import { cellX, cellZ, LAWN, maxWaveFor } from '../core/config';
 import { nextLevel } from '../content/levels';
 import { t, tf, plantName, levelNameText, levelWin, pageLabel, difficultyText, waveText } from '../content/text';
 import { isZh, toggleLang } from '../core/i18n';
@@ -304,6 +304,9 @@ export const UI = (() => {
     }
   }
   function inRect(r, x, y) { return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+  // Generous hit radius so moving suns, including ones being pulled by Ra,
+  // stay easy to click on mouse and touch.
+  function sunHitRadius() { return Math.max(18 * U.s, 22 * R.dpr); }
   function plate(x, y, w, h, o: any = {}) {
     const c = U.ctx, s = U.s;
     x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
@@ -841,7 +844,7 @@ export const UI = (() => {
       let bestSun = null, sunD = 1e9;
       for (const s of G.suns) {
         const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - x, p.y - y);
-        if (d < sunD && d < 10 * U.s) { sunD = d; bestSun = s; }
+        if (d < sunD && d < sunHitRadius()) { sunD = d; bestSun = s; }
       }
       if (bestSun) { collectSunAt(bestSun); return; }
       const cell = pickCell(x, y);
@@ -862,7 +865,7 @@ export const UI = (() => {
     let best = null, bd = 1e9;
     for (const s of G.suns) {
       const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - x, p.y - y);
-      if (d < bd && d < 10 * U.s) { bd = d; best = s; }
+      if (d < bd && d < sunHitRadius()) { bd = d; best = s; }
     }
     if (best) { collectSunAt(best); return; }
     const cell = pickCell(x, y);
@@ -903,7 +906,7 @@ export const UI = (() => {
     U.hoverSun = null;
     if (U.inside && G.state === 'play') {
       let bd = 1e9;
-      for (const s of G.suns) { const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - U.mx, p.y - U.my); if (d < bd && d < 10 * U.s) { bd = d; U.hoverSun = s; } }
+      for (const s of G.suns) { const p = proj(s.x, s.y, s.z), d = Math.hypot(p.x - U.mx, p.y - U.my); if (d < bd && d < sunHitRadius()) { bd = d; U.hoverSun = s; } }
     }
     U.hoverCell = null;
     if (U.inside && (G.selected || G.shovel) && G.state === 'play') U.hoverCell = pickCell(U.mx, U.my);
@@ -1135,21 +1138,6 @@ export const UI = (() => {
       const u = easeInOut(coin.t / coin.dur);
       const x = lerp(coin.x, U.sunTarget.x, u), y = lerp(coin.y, U.sunTarget.y, u) - Math.sin(u * PI) * 40 * s;
       sunIcon(x, y, 4 * s);
-    }
-
-    // suns waiting on the lawn: a ring drains until the auto-collect
-    if (G.state === 'play') {
-      const upp = R.dh / R.viewH, rad = .74 * upp;
-      if (rad > 6) for (const sun of G.suns) {
-        if (!sun.landed) continue;
-        const p = proj(sun.x, sun.y, sun.z);
-        const left = clamp(1 - sun.auto / SUN_AUTO, 0, 1);
-        c.lineWidth = Math.max(1, Math.round(s * .6));
-        c.strokeStyle = 'rgba(8,12,9,.3)';
-        c.beginPath(); c.arc(p.x, p.y, rad, 0, TAU); c.stroke();
-        c.strokeStyle = left < .25 ? '#ff9a4a' : '#ffd97a';
-        c.beginPath(); c.arc(p.x, p.y, rad, -HPI, -HPI + TAU * left); c.stroke();
-      }
     }
 
     if (G.state === 'play') for (const z of G.zombies) {
