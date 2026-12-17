@@ -1,3 +1,4 @@
+import { makeSunMesh } from './scenery';
 import * as THREE from 'three';
 import { PI } from '../core/math';
 import { R } from './state';
@@ -45,6 +46,17 @@ function iconShadow(cv: HTMLCanvasElement) {
   return sh;
 }
 
+export const ICON_YAW: Record<string, number> = {
+  sniper: 32, boomerang: 58, bean: 60, stack: 55, split: 17, frostmelon: 60, reed: 60,
+  pea: 45, sun: 90, wall: 90, potato: 90, ice: 90, cherry: 45, repeater: 45, snowpea: 45, chomp: 90,
+  sunshroom: 90, puff: 60, fume: 90, scare: 60,
+  sweet: 60, icebomb: 90, doom: 90, hypno: 60, gravebuster: 90,
+  bonk: -45, cabbage: 60, kernel: 60, melon: 60, gatling: 45, lily: 60,
+  dragon: 60, coconut: 60, spike: 20, steelspike: 20, squash: 20, threepeater: 77, tallnut: 90, kelp: 24, jalapeno: 22, torchwood: 28,
+  seashroom: 20, plantern: 68, cactus: 68, blover: 10, starfruit: 10, pumpkin: 12, magnemush: 68,
+  umbrella: 60, garlic: 60, flowerpot: 55,
+};
+
 function buildPlantIcons() {
   const SZ = PLANT_ICON.size, r = R.renderer!;
   const scene = new THREE.Scene();
@@ -65,16 +77,26 @@ function buildPlantIcons() {
   });
   const buf = new Uint8Array(SZ * SZ * 4);
   const savedRT = r.getRenderTarget(), savedColor = r.getClearColor(new THREE.Color()), savedAlpha = r.getClearAlpha();
-  const ICON_YAW: Record<string, number> = {
-    pea: 45, sun: 90, wall: 90, potato: 90, ice: 90, cherry: 45, repeater: 45, snowpea: 45, chomp: 90,
-    sunshroom: 90, puff: 60, fume: 90, scare: 60,
-    sweet: 90, icebomb: 90, doom: 90, hypno: 60, gravebuster: 90,
-    bonk: 90, cabbage: 60, kernel: 60, melon: 60, gatling: 45, lily: 60,
-  };
   const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const upW = new THREE.Vector3(0, 1, 0), elev = (27 * PI) / 180;
   const box = new THREE.Box3(), center = new THREE.Vector3(), d = new THREE.Vector3(), view = new THREE.Vector3();
   try {
+    // Capture the actual collectible with its glow, front-on, for the HUD.
+    const sunlight = makeSunMesh();
+    scene.add(sunlight);
+    cam.left = cam.bottom = -.52;
+    cam.right = cam.top = .52;
+    cam.position.set(0, 0, 5);
+    cam.lookAt(0, 0, 0);
+    cam.updateProjectionMatrix();
+    r.setRenderTarget(rt);
+    r.setClearColor(0, 0);
+    r.clear();
+    r.render(scene, cam);
+    r.readRenderTargetPixels(rt, 0, 0, SZ, SZ, buf);
+    PLANT_ICON.cvs.sunlight = iconCanvas(buf, SZ);
+    scene.remove(sunlight);
+    (sunlight.children[1] as THREE.Sprite).material.dispose();
     for (const kind in MC_TEMPLATE) {
       const tpl = MC_TEMPLATE[kind];
       if (!tpl || !tpl.group) continue;

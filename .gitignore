@@ -4,3 +4,6 @@ dist/
 tools/__pycache__/
 tools/.cache/
 *.log
+
+# 忽略一下 bdengine 建模文件
+models/

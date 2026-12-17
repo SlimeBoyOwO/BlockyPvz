@@ -6,6 +6,7 @@ import { initZKits, initSkeletonKit, initMummyKit, initArmorKits } from '../rend
 import { setIconBootstrap } from '../render/mcbuild';
 import { initPlantIcons, PLANT_ICON } from '../render/icons';
 import { initWorld, setLevelLook, WORLD } from '../render/world';
+import { initAtmosphere, ATMOS } from '../render/atmosphere';
 import { GameView } from '../render/views';
 import { createContext } from '../sim/context';
 import type { SimRuntime } from '../sim/context';
@@ -14,7 +15,7 @@ import { G } from '../sim/state';
 import { PLANT } from '../content/plants';
 import { LEVELS, nextLevel } from '../content/levels';
 import { ZOMBIE_TYPES, zombieTypeForWave } from '../content/zombies';
-import { MAX_WAVE, LAWN } from '../core/config';
+import { maxWaveFor, LAWN } from '../core/config';
 import { HASH } from '../core/hash';
 import { loadBest } from '../core/storage';
 import { clamp } from '../core/math';
@@ -22,11 +23,14 @@ import { CAM, applyCamera, camPan, camZoomAt, camZoomBy, camOrbit, camReset } fr
 import { UI } from '../ui/hud';
 import { initHighlight, pickCell } from '../ui/highlight';
 import { audioInit, AU, sfx } from '../platform/audio';
+import { saloonPiano } from '../platform/saloon';
+import { musicBox } from '../platform/musicbox';
+import { dayMusic } from '../platform/day-music';
 import { newGame, startLevelTransition, tryPlant, toggleShovel, shovelAt, selectSeed, collectSunAt } from './actions';
 import { gameStep } from './game';
 import { lawnDefended } from '../sim/rules';
 import { HOOKS } from './hooks';
-import { menuState, hideMenu, showMenu, startLevel } from './menu-state';
+import { menuState, hideMenu, showMenu, startLevel, openAlmanac, closeAlmanac } from './menu-state';
 
 let started = false;
 
@@ -58,6 +62,7 @@ export function boot() {
   initMummyKit();
   initArmorKits();
   initWorld();
+  initAtmosphere();
   const view = new GameView();
   view.init();
   initHighlight();
@@ -69,10 +74,11 @@ export function boot() {
   for (const k in PLANT) G.cool[k] = 0;
   G.best = loadBest(0);
   sim.events.on('wave:start', e => HOOKS.bannerForWave(G.level, e.wave));
+  sim.events.on('special:start', e => HOOKS.bannerWarning(e.title, 2.35));
   sim.events.on('sun:collected', e => HOOKS.sunFly(e.x, e.y, e.z, e.value));
 
-  const level = HASH.egypt ? 2 : HASH.night ? 1 : HASH.pool ? 3 : 0;
-  newGame(level);
+  const level = HASH.egypt ? 2 : HASH.night ? 1 : HASH.poolnight ? 6 : HASH.pool ? 3 : HASH.harbor ? 4 : HASH.west ? 5 : HASH.roof ? 7 : HASH.music ? 8 : 0;
+  newGame(level, false);
 
   if (R.dw < R.dh * 0.85) {
     CAM.elev = (54 * Math.PI) / 180;
@@ -84,6 +90,7 @@ export function boot() {
     if (hud) hud.style.display = 'none';
   } else {
     G.paused = false;
+    camReset();
   }
 
   window.addEventListener('resize', resizeRenderer);
@@ -113,6 +120,19 @@ export function boot() {
     R.frameDt = rdt;
     UI.camKeys(rdt);
     if (!G.paused) gameStep(rdt);
+    else view.sync(G, 0);
+    const music = !UI.U.musicOn || menuState.open || G.level !== 0 || G.state !== 'play' ? 'stop' : G.paused ? 'pause' : 'play';
+    let enemies = 0;
+    if (music === 'play') {
+      for (const z of G.zombies) {
+        if (!z.dead && !z.dying && !z.charmed && ++enemies > 10) break;
+      }
+    }
+    dayMusic(music, enemies > 10);
+    saloonPiano(!menuState.open && !G.paused && G.state === 'play' && G.level === 5 &&
+      G.zombies.some(z => z.type === 'piano' && !z.dead && !z.dying && !z.charmed && z.freeze <= 0 && z.stun <= 0));
+    musicBox(!menuState.open && !G.paused && G.state === 'play' && G.level === 6 &&
+      G.zombies.some(z => z.type === 'clown' && !z.dead && !z.dying && !z.charmed && z.freeze <= 0 && z.stun <= 0));
     if (!PLANT_ICON.ready) initPlantIcons();
     applyCamera();
     renderFrame();
@@ -123,7 +143,7 @@ export function boot() {
 
 function installTestApi(sim: SimRuntime, view: GameView) {
   (window as any).__pvz = {
-    G, R, CAM, UI, LAWN, PLANT, MAX_WAVE, LEVELS, nextLevel, WORLD, PLANT_ICON,
+    G, R, CAM, UI, LAWN, PLANT, get MAX_WAVE() { return maxWaveFor(G.level); }, LEVELS, nextLevel, WORLD, PLANT_ICON, ATMOS,
     ZOMBIE_TYPES, zombieTypeForWave: (w: number, l: number) => zombieTypeForWave(w, l, sim.rng),
     step: gameStep,
     tick(n = 1, dt = 1 / 30) {
@@ -137,6 +157,11 @@ function installTestApi(sim: SimRuntime, view: GameView) {
     startDay() { startLevelTransition(0); },
     startEgypt() { startLevelTransition(2); },
     startPool() { startLevelTransition(3); },
+    startPoolNight() { startLevelTransition(6); },
+    startWest() { startLevelTransition(5); },
+    startHarbor() { startLevelTransition(4); },
+    startMusic() { startLevelTransition(8); },
+    startRoof() { startLevelTransition(7); },
     setNightLook(level: any, instant: any) { setLevelLook(level ? 1 : 0, instant); },
     setLevelLook,
     applyCamera,
@@ -147,7 +172,7 @@ function installTestApi(sim: SimRuntime, view: GameView) {
     shovelAt,
     selectSeed,
     plantAt(row: number, col: number, kind: string) {
-      G.sun += 999;
+      if (G.savedSun === undefined) G.sun += 999;
       G.selected = kind;
       G.cool[kind] = 0;
       return tryPlant(row, col);
@@ -164,7 +189,7 @@ function installTestApi(sim: SimRuntime, view: GameView) {
     craterAt(row: number, col: number) { return sim.craterAt(row, col); },
     makeGrave(row: number, col: number, o: any = {}) { return sim.makeGrave(row, col, o); },
     hurtGrave(g: any, dmg: number) { sim.hurtGrave(g, dmg); },
-    makeCrater(row: number, col: number, dur: number) { return sim.makeCrater(row, col, dur); },
+    makeCrater(row: number, col: number, dur: number, size?: number) { return sim.makeCrater(row, col, dur, size); },
     throwBone(z: any, row?: number, col?: number) { return sim.throwBone(z, row, col); },
     hitZombie(z: any, dmg: number, pierce = false, o: any = {}) { sim.hitZombie(z, dmg, pierce, o); },
     charmZombie(z: any, p: any) { sim.charmZombie(z, p); },
@@ -175,7 +200,10 @@ function installTestApi(sim: SimRuntime, view: GameView) {
     lawnDefended() { lawnDefended(sim); },
     collectAll() { for (const s of [...G.suns]) collectSunAt(s); },
     killAll() { for (const z of [...G.zombies]) sim.startZombieDeath(z); },
-    menu: { show: showMenu, hide: hideMenu, start: startLevel, state: menuState },
+    menu: {
+      show: showMenu, hide: hideMenu, start: startLevel, state: menuState,
+      openAlmanac, closeAlmanac,
+    },
     view: {
       plant(p: any) { return view.plants.get(p.id); },
       zombie(z: any) { return view.zombies.get(z.id); },

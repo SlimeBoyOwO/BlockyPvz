@@ -397,12 +397,12 @@ void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.
 export const FX: { dust: FxSys | null; spark: FxSys | null; list: any[] } = { dust: null, spark: null, list: [] };
 
 export function initFX() {
-  FX.dust = makeFX(300, THREE.NormalBlending);
-  FX.spark = makeFX(220, THREE.AdditiveBlending);
+  FX.dust = makeFX(520, THREE.NormalBlending);
+  FX.spark = makeFX(420, THREE.AdditiveBlending);
 }
 
 export function fxPart(x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number, g: number, b: number, size: number, life: number, o: { grav?: number; drag?: number; glow?: boolean } = {}) {
-  if (FX.list.length > 480) return;
+  if (FX.list.length > 950) return;
   FX.list.push({
     x, y, z, vx, vy, vz, r, g, b, size, life, max: life,
     grav: o.grav === undefined ? 7 : o.grav,

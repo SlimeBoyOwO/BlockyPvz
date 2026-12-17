@@ -1,24 +1,33 @@
 import * as THREE from 'three';
-import { clamp, TAU, HPI, PI, h2, pfbm, easeOut } from '../core/math';
-import { makeRng, rnd, rr } from '../core/rng';
+import { clamp, TAU, h2, pfbm, easeOut } from '../core/math';
+import { makeRng, frnd, frr } from '../core/rng';
 import { LAWN, cellX, cellZ } from '../core/config';
 import { R, MAT } from './state';
 import { COL, C, mixC, mulC } from './palette';
 import { Soup, L_GRASS, L_EARTH, L_WOOD, L_PLASTER, L_STONE, L_LEAF, fxBurst } from './gfx';
 import { MC_ASSET } from './mcbuild';
 import { initSunGeo } from './scenery';
+import { addEgyptLandscape } from './egypt-landscape';
+import { addDayFacade, addDayLandscape, addDayRoof } from './day-garden';
 import { LEVEL_COUNT } from '../content/levels';
-import { POOL_WATER_ROWS } from '../content/levels/pool';
+import { makeWater, pool as basin } from './pool-water';
+import { addPoolLandscape } from './pool-garden';
+import { addHarbor, makeSea } from './harbor';
+import { addRailScene } from './west-carts';
+import { addWest } from './west';
+import { addMusic } from './music';
+import { addRoof } from './roof';
 import { G } from '../sim/state';
 import { sfx } from '../platform/audio';
 
 
 
 export const WORLD: any = {
-  group: null, lamp: null, door: null, glows: [],
-  meadowDay: null, meadowNight: null, egyptGroup: null, egyptGlows: [],
-  poolGroup: null,
-  woods: null, streetMesh: null, streetGlow: null, fence: null,
+  group: null, house: null, lamp: null, door: null, glows: [],
+  meadowDay: null, meadowNight: null, dayHouse: null, dayGarden: null, egyptGroup: null, egyptMesh: null, egyptGlows: [],
+  ground: null, lawnSides: null, ships: null, sea: null, frontier: null,
+  poolGroup: null, lawnCenter: null, poolDeck: null, streetDetail: null,
+  woods: null, streetMesh: null, streetGlow: null, fence: null, roofStage: null, musicStage: null,
   lights: {}, night: false, egypt: false, pool: false, level: 0,
   trans: null, split: null, glowList: [],
 };
@@ -55,29 +64,41 @@ const LAWN_X = LAWN_W / 2 + .25, LAWN_Z = LAWN_D / 2 + .25;   // outer slab half
 
 function buildLawn() {
   const S = new Soup(), C = LAWN.cell;
-  S.box(LAWN_W + .5, .62, LAWN_D + .5, 0, -.31, 0, COL.earth, { l: L_EARTH, uvs: .3, rough: .98 });
-  S.box(LAWN_W + .3, .1, LAWN_D + .3, 0, -.05, 0, COL.earthD, { l: L_EARTH, uvs: .5 });
+  // The centre section closes the opening in non-pool worlds. The two banks
+  // and the remaining lawn border are shared, including during transitions.
+  const middle = new Soup();
+  for (const [lo, hi, soil] of [[-LAWN_Z, basin.z0, S], [basin.z0, basin.z1, middle], [basin.z1, LAWN_Z, S]] as const) {
+    const z = (lo + hi) / 2;
+    soil.box(LAWN_W + .5, .62, hi-lo, 0, -.31, z, COL.earth, { l: L_EARTH, uvs: .3, rough: .98 });
+    soil.box(LAWN_W + .3, .1, hi-lo, 0, -.05, z, COL.earthD, { l: L_EARTH, uvs: .5 });
+  }
   for (let r = 0; r < LAWN.rows; r++) for (let c = 0; c < LAWN.cols; c++) {
     const x = cellX(c), z = cellZ(r), k = (r + c) % 2 ? 1 : .86, v = .96 + .08 * h2(c, r, 3), h = C / 2;
-    S.quad([x - h, .006, z - h], [x - h, .006, z + h], [x + h, .006, z + h], [x + h, .006, z - h], mulC(k > .95 ? COL.grass : COL.grassB, v), L_GRASS, .93, { uvs: .55, jit: 0 });
+    const grass = z > basin.z0 && z < basin.z1 ? middle : S;
+    grass.quad([x - h, .006, z - h], [x - h, .006, z + h], [x + h, .006, z + h], [x + h, .006, z - h], mulC(k > .95 ? COL.grass : COL.grassB, v), L_GRASS, .93, { uvs: .55, jit: 0 });
   }
   S.box(LAWN_W + .22, .15, .17, 0, .075, LAWN_Z - .18, COL.stoneD, { l: L_STONE, uvs: 1.1 });
   S.box(LAWN_W + .22, .15, .17, 0, .075, -(LAWN_Z - .18), COL.stoneD, { l: L_STONE, uvs: 1.1 });
-  S.box(.17, .15, LAWN_D + .3, LAWN_X - .18, .075, 0, COL.stoneD, { l: L_STONE, uvs: 1.1 });
-  S.box(.17, .15, LAWN_D + .3, -(LAWN_X - .18), .075, 0, COL.stoneD, { l: L_STONE, uvs: 1.1 });
+  for (const side of [-1, 1]) {
+    const x = side * (LAWN_X - .18);
+    for (const [lo, hi, curb] of [[-LAWN_D/2-.15, basin.z0, S], [basin.z0, basin.z1, middle], [basin.z1, LAWN_D/2+.15, S]] as const)
+      curb.box(.17, .15, hi-lo, x, .075, (lo+hi)/2, COL.stoneD, { l: L_STONE, uvs: 1.1 });
+  }
   const px = LAWN_X - .18, pz = LAWN_Z - .18;
   for (const [x, z] of [[-px, -pz], [px, -pz], [-px, pz], [px, pz]]) S.box(.3, .22, .3, x, .11, z, COL.stone, { l: L_STONE, uvs: 1 });
   for (let i = 0; i < 72; i++) {
     let x, z;
     if (i % 3 === 0) { x = wrand(-LAWN_X + .45, LAWN_X - .45); z = WRNG() < .5 ? wrand(-LAWN_Z + .2, -LAWN_Z + .45) : wrand(LAWN_Z - .45, LAWN_Z - .2); }
     else { x = WRNG() < .5 ? wrand(-LAWN_X + .2, -LAWN_X + .45) : wrand(LAWN_X - .45, LAWN_X - .2); z = wrand(-LAWN_Z + .35, LAWN_Z - .35); }
-    tuft(S, x, z, mixC(COL.leaf, COL.leafL, WRNG() * .7));
+    tuft(z > basin.z0 && z < basin.z1 ? middle : S, x, z, mixC(COL.leaf, COL.leafL, WRNG() * .7));
   }
-  WORLD.group.add(worldMesh(S, true, 6));
+  WORLD.lawnCenter = worldMesh(middle, true, 6);
+  WORLD.lawnSides = worldMesh(S, true, 6);
+  WORLD.group.add(WORLD.lawnSides, WORLD.lawnCenter);
 }
 
 function buildHouse() {
-  const S = new Soup();
+  const S = new Soup(), detail = new Soup();
   const FX = -(LAWN_X + .35);              // front wall, facing the lawn
   const baseY = .3, wallH = 2.3, eave = baseY + wallH;
   const D = 4.2, MAIN_W = 6.0;             // main house: 4.2 deep, 6 wide
@@ -113,6 +134,7 @@ function buildHouse() {
     S.tri([FX, eave, zc - w / 2], [FX, eave + rise, zc], [FX, eave, zc + w / 2], COL.plaster, L_PLASTER, .9, { uvs: .5 });
     S.tri([backX, eave, zc + w / 2], [backX, eave + rise, zc], [backX, eave, zc - w / 2], COL.plaster, L_PLASTER, .9, { uvs: .5 });
     for (const s of [1, -1]) S.box(.09, .14, slope - .12, FX + .21, eave + .05 + rise / 2, zc + s * run / 2, trim, { l: L_WOOD, r: [s * ang, 0, 0], uvs: .8 });
+    addDayRoof(detail, cx, dX, zc, eave + .05, run, rise);
   };
   roof(0, MAIN_W, back, 1.45);
   roof(GAR_Z, GAR_W, FX - GAR_D, .85);
@@ -161,7 +183,11 @@ function buildHouse() {
   S.box(.58, .12, 1.0, FX + .34, .06, -5.75, COL.stone, { l: L_STONE, uvs: 1 });
   S.box(.05, .3, .36, FX + .02, eave + .38, ANN_Z, COL.window, { l: L_PLASTER, emis: .6, jit: 0 });
 
-  WORLD.group.add(worldMesh(S, true, 6));
+  WORLD.house = worldMesh(S, true, 6);
+  WORLD.group.add(WORLD.house);
+  addDayFacade(detail, FX, [-1.75, 1.75, ANN_Z], GAR_Z);
+  WORLD.dayHouse = worldMesh(detail, true, 6);
+  WORLD.group.add(WORLD.dayHouse);
   spriteGlow(FX + .26, 1.72, .78, .95, .8, 0xffb060, .5);
   for (const z of [-1.75, 1.75]) spriteGlow(FX + .16, 1.72, z, 1.25, .85, 0xffb060, .26);
   spriteGlow(FX + .12, eave + .52, 0, .6, .5, 0xffb060, .16);
@@ -186,19 +212,8 @@ function buildWoods() {
         { sc: [1, wrand(.78, 1.05), 1], l: L_LEAF, jit: .14, uvs: .8 });
     }
   };
-  // Two deep rows along each long side of the lawn: a backdrop behind the
-  // fence and a foreground band just below the near edge.
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 2; row++) {
-      const z = side * (LAWN_Z + 2.3 + row * 2.7);
-      const tall = side < 0;
-      for (let x = -LAWN_X - 9.5; x <= LAWN_X + 6; x += wrand(1.9, 2.8)) {
-        tree(x + wrand(-.7, .7), z + wrand(-.6, .6),
-          tall ? wrand(3.4, 5.0) : wrand(2.6, 3.8), wrand(.85, 1.2));
-      }
-    }
-  }
-  // Fill the corners behind the house and beyond the street.
+  // The pool borrows the garden's flower borders. Keep the denser trees
+  // behind the house and the terrace so the near lanes remain visible.
   for (let row = 0; row < 2; row++) {
     const x = -(LAWN_X + 9.0 + row * 2.8);
     for (let z = -LAWN_Z - 4; z <= LAWN_Z + 4; z += wrand(2.0, 2.9)) tree(x + wrand(-.6, .6), z + wrand(-.6, .6), wrand(3.2, 4.6), wrand(.9, 1.2));
@@ -208,8 +223,6 @@ function buildWoods() {
     for (let z = -LAWN_Z - 4; z <= LAWN_Z + 4; z += wrand(2.2, 3.1)) tree(x + wrand(-.6, .6), z + wrand(-.6, .6), wrand(3.0, 4.4), wrand(.9, 1.2));
   }
   const mesh = worldMesh(S, true, 8);
-  // The woods belong to the green lawns; Egypt clears them away.
-  mesh.userData.egyptHide = true;
   WORLD.woods = mesh;
   WORLD.group.add(mesh);
 }
@@ -231,7 +244,6 @@ function buildStreet() {
   S.box(.38, .06, .2, lx - .84, 3.11, lz, COL.window, { l: L_PLASTER, emis: 1.2, jit: 0 });
   S.box(.5, .05, .32, lx - .84, 3.28, lz, COL.ironL, { l: L_PLASTER, uvs: 1 });
   const mesh = worldMesh(S, true, 8);
-  mesh.userData.egyptHide = true;
   WORLD.streetMesh = mesh;
   WORLD.group.add(mesh);
   WORLD.streetGlow = spriteGlow(lx - .84, 3.02, lz, 2.4, 2.0, 0xffb060, .55);
@@ -240,13 +252,15 @@ function buildStreet() {
 }
 
 function buildFence() {
-  const S = new Soup(), zf = -(LAWN_Z + .21), half = LAWN_W / 2 + .15;
-  for (let x = -half + .25; x <= half - .2; x += 1.1) S.box(.09, .62, .09, x, .31, zf, COL.woodD, { l: L_WOOD, uvs: .9 });
-  S.box(half * 2 - .5, .06, .07, 0, .46, zf, COL.wood, { l: L_WOOD, uvs: .7 });
-  S.box(half * 2 - .5, .06, .07, 0, .22, zf, COL.wood, { l: L_WOOD, uvs: .7 });
-  for (let i = 0; i < 22; i++) tuft(S, wrand(-half, half), wrand(zf + .06, zf + .2), mixC(COL.leaf, COL.leafL, WRNG()));
+  const S = new Soup(), x = LAWN_X + 7.8;
+  for (const y of [.39, 1.01]) S.box(.12, .13, 26, x+.08, y, 0, COL.woodD, {l: L_WOOD});
+  for (let i = -32; i <= 32; i++) {
+    const post = i % 8 === 0;
+    S.box(post ? .23 : .09, post ? 1.65 : 1.35, post ? .24 : .37, x, post ? .825 : .675, i*.4,
+      post ? C(0xf7eaca) : C(0x67a198), {l:L_WOOD});
+    if (post) S.box(.32,.1,.32,x,1.68,i*.4,C(0xffefcd),{l:L_WOOD});
+  }
   const mesh = worldMesh(S, true, 8);
-  mesh.userData.egyptHide = true;
   WORLD.fence = mesh;
   WORLD.group.add(mesh);
 }
@@ -257,8 +271,13 @@ function buildGround() {
   const base = mixC(COL.grassB, COL.earthD, .72);
   // Finite top surface: the yard sits on a tray, not an endless plain.
   for (let x = X0; x < X1; x += C) for (let z = Z0; z < Z1; z += C) {
+    // Trim the two cut tiles at the ends as well (the tray starts on an odd X).
+    const cut = z >= basin.z0 && z < basin.z1;
+    const a = cut && x + C > basin.x ? Math.max(x, basin.x) : x;
+    const b = cut && x < -basin.x ? Math.min(x+C, -basin.x) : x+C;
+    if (cut && x >= -basin.x && x+C <= basin.x) continue;
     const n = pfbm(x * .27 + 7.3, z * .27 + 2.1, 8, 11, 3);
-    S.quad([x, 0, z], [x, 0, z + C], [x + C, 0, z + C], [x + C, 0, z], mulC(base, .66 + .3 * n), L_GRASS, .97, { uvs: .22, jit: .05 });
+    S.quad([a, 0, z], [a, 0, z + C], [b, 0, z + C], [b, 0, z], mulC(base, .66 + .3 * n), L_GRASS, .97, { uvs: .22, jit: .05 });
   }
   // The meadow itself (grass, daisies; glowing mushrooms at night) is its
   // own mesh, so the two levels can swap the ground dressing cleanly.
@@ -298,11 +317,11 @@ function buildGround() {
   S.quad([X0 + .55, -3.15, Z0 + .55], [X1 - .55, -3.15, Z0 + .55],
     [X1 - .55, -3.15, Z1 - .55], [X0 + .55, -3.15, Z1 - .55], mulC(COL.stoneD, .5), L_STONE, 1);
 
-  WORLD.group.add(worldMesh(S, false, 7));
+  WORLD.ground = worldMesh(S, false, 7);
+  WORLD.group.add(WORLD.ground);
 }
 
-// The meadow dressing around the lawn.  Day: tufts and daisies.  Night: the
-// same clearing, but every flower has become a little glowing mushroom.
+// Grass and daisies stay in place when the glowing mushrooms appear at night.
 const GROUND_BOX = { x0: -33, x1: 34, z0: -18, z1: 18 };
 const MUSH_CAPS = [0x7fe6d0, 0xbfa0ff, 0xffb060, 0x8fc0ff].map(h => C(h));
 const MUSH_GLOW = [0x5fffd8, 0xa88cff, 0xffb45a, 0x7fb0ff];
@@ -330,6 +349,15 @@ function buildMeadowDay() {
   const m = worldMesh(S, false, 8);
   WORLD.meadowDay = m;
   WORLD.group.add(m);
+}
+function buildDayGarden() {
+  const s = new Soup();
+  const street = new Soup();
+  addDayLandscape(s, GROUND_BOX, street);
+  WORLD.streetDetail = worldMesh(street, true, 8);
+  WORLD.group.add(WORLD.streetDetail);
+  WORLD.dayGarden = worldMesh(s, true, 8);
+  WORLD.group.add(WORLD.dayGarden);
 }
 function nightShroom(S, x, z, cap, r) {
   const h = wrand(.16, .34), lean = wrand(-.08, .08), lz = wrand(-.06, .06);
@@ -374,7 +402,7 @@ function buildMeadowNight() {
     }
     made++;
   }
-  // A few caps along the lawn border, right where the flowers used to be.
+  // A few caps among the flowers along the lawn border.
   for (let i = 0; i < 10; i++) {
     const x = wrand(-LAWN_X + .45, LAWN_X - .45), z = wrand(-LAWN_Z + .22, -LAWN_Z + .44);
     const ci = i % MUSH_CAPS.length, r = wrand(.1, .16);
@@ -409,7 +437,7 @@ function buildMeadowNight() {
 
 // The desert lawn: a sheet of wind-combed sand over the whole tray, tiled
 // sand where the grass used to be, and a horizon of pyramids, obelisks,
-// palms and cacti.  It is its own group so the other two lawns stay intact.
+// palms and temples. All desert details share the sand mesh.
 function buildEgypt() {
   const S = new Soup(), gl = new THREE.Group(), { x0, x1, z0, z1 } = GROUND_BOX;
   // The sand sheet covers the grass and the street whenever Egypt is up.
@@ -430,85 +458,7 @@ function buildEgypt() {
     S.quad([x - h, .019, z - h], [x - h, .019, z + h], [x + h, .019, z + h], [x + h, .019, z - h],
       mulC(col, .97 + .06 * h2(c, r, 81)), L_GRASS, .95, { uvs: .32, jit: .02 });
   }
-  // Soft dunes outside the lawn, half-buried boulders and dry shrubs.
-  for (let i = 0; i < 30; i++) {
-    const x = wrand(x0 + 1, x1 - 1), z = wrand(z0 + 1, z1 - 1);
-    if (!meadowFree(x, z)) continue;
-    const r = wrand(.6, 1.8);
-    S.ico(r, x, -.15, z, mixC(COL.sand, COL.sandD, WRNG() * .5),
-      { sc: [1.7, .3, 1.25], l: L_GRASS, r: [0, WRNG() * TAU, 0], jit: .08, uvs: .25 });
-  }
-  for (let i = 0; i < 16; i++) {
-    const x = wrand(x0 + 1, x1 - 1), z = wrand(z0 + 1, z1 - 1);
-    if (!meadowFree(x, z)) continue;
-    const r = wrand(.16, .4);
-    S.ico(r, x, r * .32, z, mixC(COL.stoneD, COL.sandD, WRNG()),
-      { sc: [1, .7, 1], l: L_STONE, r: [0, WRNG() * TAU, 0], jit: .12, uvs: .8 });
-  }
-  for (let i = 0; i < 26; i++) {
-    const x = wrand(x0 + 1, x1 - 1), z = wrand(z0 + 1, z1 - 1);
-    if (!meadowFree(x, z)) continue;
-    for (let k = 0; k < 3; k++) {
-      const a = WRNG() * TAU, h = wrand(.1, .26);
-      S.tri([x, 0, z], [x + Math.cos(a) * .1, h, z + Math.sin(a) * .1],
-        [x + Math.cos(a + .5) * .03, h * .5, z + Math.sin(a + .5) * .03],
-        mixC(COL.leafD, COL.sandD, .35), L_LEAF, .95, { dbl: true, uvs: .5 });
-    }
-  }
-  // Palms: a leaning segmented trunk and a fan of long leaves.
-  const palm = (px, pz, h) => {
-    const lean = wrand(-.5, .5), lz = wrand(-.35, .35);
-    let ax = px, az = pz, ay = 0;
-    for (let i = 0; i < 5; i++) {
-      const t = (i + 1) / 5, nx = px + lean * t * t, nz = pz + lz * t * t, ny = h * t;
-      S.seg([ax, ay, az], [nx, ny, nz], .13 - i * .016, .11 - i * .016, mixC(COL.woodD, COL.sandD, .35), { n: 6, l: L_WOOD, uvs: .9 });
-      ax = nx; az = nz; ay = ny;
-    }
-    for (let i = 0; i < 7; i++) {
-      const a = i / 7 * TAU + WRNG() * .2, len = wrand(1.0, 1.6);
-      const ex = ax + Math.cos(a) * len, ez = az + Math.sin(a) * len, ey = ay + wrand(.1, .5);
-      S.tri([ax, ay, az], [ex, ey - .2, ez], [ax + Math.cos(a + .32) * len * .55, ey + .12, az + Math.sin(a + .32) * len * .55],
-        mixC(COL.leafD, COL.leaf, WRNG()), L_LEAF, .9, { dbl: true, uvs: .7 });
-      S.tri([ax, ay, az], [ax + Math.cos(a - .32) * len * .55, ey + .12, az + Math.sin(a - .32) * len * .55], [ex, ey - .2, ez],
-        mixC(COL.leaf, COL.leafL, WRNG() * .6), L_LEAF, .9, { dbl: true, uvs: .7 });
-    }
-  };
-  // Cacti: a fat green column with a couple of elbows.
-  const cactus = (px, pz, h) => {
-    S.cyl(.19, h, px, h / 2, pz, COL.leafD, { n: 6, l: L_LEAF, uvs: .7, rt: .82 });
-    for (const sd of [-1, 1]) {
-      const y = h * (sd > 0 ? .62 : .45), ax = px + sd * .28, az = pz + wrand(-.06, .06);
-      S.seg([px, y, pz], [ax, y + .18, az], .11, .1, COL.leafD, { n: 5, l: L_LEAF, uvs: .7 });
-      S.cyl(.1, .34, ax, y + .34, az, mixC(COL.leafD, COL.leaf, .25), { n: 5, l: L_LEAF, uvs: .7 });
-    }
-  };
-  // Pyramids: four broad faces and a gold cap, weathered at the base.
-  const pyramid = (px, pz, base, h) => {
-    const apex = [px, h, pz], c = [
-      [px - base / 2, 0, pz - base / 2], [px + base / 2, 0, pz - base / 2],
-      [px + base / 2, 0, pz + base / 2], [px - base / 2, 0, pz + base / 2],
-    ];
-    for (let i = 0; i < 4; i++) {
-      const a = c[i], b = c[(i + 1) % 4];
-      S.tri([a[0], 0, a[1]], [b[0], 0, b[1]], apex,
-        i % 2 ? mulC(COL.sand, .68) : mulC(COL.sandL, .92), L_STONE, .94, { dbl: true, uvs: .055 });
-    }
-    // A small gilded cap where the casing has worn away.
-    S.cone(base * .17, h * .15, px, h - h * .075, pz, COL.gold,
-      { n: 4, rt: 0, l: L_STONE, uvs: .45, r: [0, HPI / 2, 0], jit: .02 });
-    // A slot doorway on the sunward face.
-    S.box(base * .13, h * .2, .06, px - base * .12, h * .1, pz + base * .46, C(0x2b1d12), { l: L_STONE, jit: 0, uvs: 1 });
-  };
-  // Obelisks: a tapered square shaft, gold cap and a strip of faience text.
-  const obelisk = (px, pz, h) => {
-    S.cyl(.42, h, px, h / 2, pz, COL.sandD, { n: 4, rt: .55, l: L_STONE, uvs: .7 });
-    S.cone(.3, .45, px, h + .22, pz, COL.gold, { n: 4, l: L_STONE, uvs: .8, r: [0, HPI / 2, 0] });
-    for (const sd of [-1, 1]) {
-      S.box(.16, h * .62, .035, px + sd * .31, h * .48, pz + .01, COL.tealD,
-        { l: L_STONE, r: [0, 0, 0], uvs: 1, jit: 0 });
-      for (let i = 0; i < 4; i++) S.box(.07, .055, .045, px + sd * .31, h * (.28 + i * .1), pz + .02, COL.gold, { l: L_STONE, jit: 0 });
-    }
-  };
+  addEgyptLandscape(S);
   const brazier = (px, pz) => {
     S.cyl(.23, .55, px, .28, pz, COL.stoneD, { n: 6, l: L_STONE, uvs: .7 });
     S.cyl(.34, .18, px, .62, pz, COL.sandD, { n: 8, l: L_STONE, uvs: .8 });
@@ -519,75 +469,22 @@ function buildEgypt() {
     sp.position.set(px, .92, pz); sp.scale.set(1.6, 1.6, 1); sp.renderOrder = 4;
     gl.add(sp); WORLD.egyptGlows.push({ s: sp, base: 1.6, ph: WRNG() * TAU });
   };
-  pyramid(25.5, -10.5, 6.2, 5.8);
-  pyramid(27.5, 10.5, 7.0, 6.4);
-  pyramid(-29.5, -11, 5.4, 4.4);
-  pyramid(23.2, -15.5, 4.0, 3.5);
-  obelisk(-20.6, -11.5, 3.6);
-  obelisk(-20.6, 11.5, 3.6);
-  obelisk(20.9, 11.5, 3.2);
-  for (const [x, z] of [[22.5, -15.2], [25, 15.4], [-22, -15.6], [-25.5, 14.4], [27.4, 2.6], [-26, 6.8]]) palm(x, z, wrand(3.4, 4.7));
-  for (const [x, z] of [[21.5, -6.4], [21.8, 5.2], [-21.8, -3.2], [-21.4, 7.6], [27.5, -8.2]]) cactus(x, z, wrand(1.0, 1.6));
   brazier(-19.8, -8.4); brazier(-19.8, 8.4); brazier(19.9, -8.4); brazier(19.9, 8.4);
   const mesh = worldMesh(S, true, 8);
-  mesh.userData.noSplit = true;
   gl.add(mesh);
   gl.visible = false;
   WORLD.egyptGroup = gl;
+  WORLD.egyptMesh = mesh;
   WORLD.group.add(gl);
 }
 
-// The backyard pool: blue tiles under a gently swaying transparent surface,
-// foam lane ropes between the water lanes, and a stone coping around it.
 function buildPool() {
-  const S = new Soup(), W = new Soup();
-  const rows = POOL_WATER_ROWS;
-  const z0 = cellZ(rows[0]) - LAWN.cell / 2;
-  const z1 = cellZ(rows[rows.length - 1]) + LAWN.cell / 2;
-  const half = LAWN.cell / 2;
-  for (const r of rows) {
-    for (let c = 0; c < LAWN.cols; c++) {
-      const x = cellX(c), z = cellZ(r);
-      const k = (r + c) % 2 ? 0.1 : 0;
-      S.quad([x - half, 0.022, z - half], [x - half, 0.022, z + half],
-        [x + half, 0.022, z + half], [x + half, 0.022, z - half],
-        mixC(COL.waterD, COL.water, 0.4 + k + h2(c, r, 7) * 0.14), L_STONE, 0.26, { uvs: 0.5, jit: 0.02 });
-      W.quad([x - half, 0.078, z - half], [x - half, 0.078, z + half],
-        [x + half, 0.078, z + half], [x + half, 0.078, z - half],
-        mixC(COL.water, COL.waterL, 0.16 + h2(c, r, 9) * 0.22), L_STONE, 0.12,
-        { uvs: 0.5, sway: 0.55, jit: 0 });
-    }
-  }
-  // Foam lane ropes between the four water lanes.
-  for (let i = 1; i < rows.length; i++) {
-    const z = (cellZ(rows[i - 1]) + cellZ(rows[i])) / 2;
-    for (let x = -LAWN_W / 2 + 0.6; x < LAWN_W / 2 - 0.4; x += 1.55) {
-      S.box(0.62, 0.045, 0.07, x, 0.1, z, COL.foam, { l: L_PLASTER, rough: 0.45, jit: 0.03 });
-    }
-  }
-  // Stone coping on all four sides.
-  S.box(LAWN_W + 0.5, 0.16, 0.34, 0, 0.08, z0 - 0.17, COL.stoneL, { l: L_STONE, uvs: 1 });
-  S.box(LAWN_W + 0.5, 0.16, 0.34, 0, 0.08, z1 + 0.17, COL.stoneL, { l: L_STONE, uvs: 1 });
-  S.box(0.34, 0.16, z1 - z0 + 0.68, -LAWN_W / 2 - 0.17, 0.08, (z0 + z1) / 2, COL.stoneL, { l: L_STONE, uvs: 1 });
-  S.box(0.34, 0.16, z1 - z0 + 0.68, LAWN_W / 2 + 0.17, 0.08, (z0 + z1) / 2, COL.stoneL, { l: L_STONE, uvs: 1 });
-  S.box(LAWN_W + 0.2, 0.035, 0.05, 0, 0.17, z0 + 0.02, COL.stoneD, { l: L_STONE, uvs: 1, jit: 0 });
-  S.box(LAWN_W + 0.2, 0.035, 0.05, 0, 0.17, z1 - 0.02, COL.stoneD, { l: L_STONE, uvs: 1, jit: 0 });
-
-  const mesh = worldMesh(S, true, 8);
-  mesh.userData.noSplit = true;
-  const waterMat = MAT.world.clone();
-  waterMat.transparent = true;
-  waterMat.opacity = 0.72;
-  waterMat.depthWrite = false;
-  waterMat.metalness = 0.08;
-  waterMat.onBeforeCompile = MAT.world.onBeforeCompile;
-  waterMat.customProgramCacheKey = MAT.world.customProgramCacheKey;
-  const water = new THREE.Mesh(W.build(), waterMat);
-  water.castShadow = false;
-  water.receiveShadow = true;
-  water.userData.noSplit = true;
+  const s = new Soup();
+  addPoolLandscape(s);
+  WORLD.poolDeck = worldMesh(s, true, 8);
+  WORLD.group.add(WORLD.poolDeck);
   const group = new THREE.Group();
-  group.add(mesh, water);
+  group.add(makeWater());
   group.visible = false;
   WORLD.poolGroup = group;
   WORLD.group.add(group);
@@ -603,9 +500,28 @@ export function initWorld() {
   buildStreet();
   buildFence();
   buildMeadowDay();
+  buildDayGarden();
   buildMeadowNight();
   buildEgypt();
   buildPool();
+  const harbor = new Soup();
+  addHarbor(harbor);
+  WORLD.ships = worldMesh(harbor, true, 8);
+  WORLD.sea = makeSea();
+  WORLD.group.add(WORLD.ships, WORLD.sea);
+  const west = new Soup();
+  addWest(west);
+  addRailScene(west);
+  WORLD.frontier = worldMesh(west, true, 8);
+  WORLD.group.add(WORLD.frontier);
+  const roof = new Soup();
+  addRoof(roof);
+  WORLD.roofStage = worldMesh(roof, true, 8);
+  WORLD.group.add(WORLD.roofStage);
+  const music = new Soup();
+  addMusic(music);
+  WORLD.musicStage = worldMesh(music, true, 8);
+  WORLD.group.add(WORLD.musicStage);
   initLights();
   initSunGeo();
   initWorldShatter();
@@ -630,60 +546,110 @@ function initLights() {
 }
 
 // Day is warm and high; night is a cool moonlit blue with the lamps doing
-// the near work.  The meadow swaps between daisies and glowing mushrooms.
-const DAY_CLEAR = new THREE.Color(.032, .055, .046);
+// the near work.
+const DAY_CLEAR = new THREE.Color(.065, .116, .13);
+const POOL_CLEAR = new THREE.Color(.055, .123, .147);
 const NIGHT_CLEAR = new THREE.Color(.009, .014, .030);
-const EGYPT_CLEAR = new THREE.Color(.052, .030, .014);
-// Swap the dressing around the lawn: day grass, night mushrooms or desert
-// sand, with the green woods, fence and street cleared for Egypt.
+const EGYPT_CLEAR = new THREE.Color(.078, .061, .066);
+const WEST_CLEAR = new THREE.Color(.135, .068, .09);
+const POOL_NIGHT_CLEAR = new THREE.Color(.012, .022, .042);
+const ROOF_CLEAR = new THREE.Color(.105, .165, .22);
 export function applyLevelVisibility() {
   const lv = WORLD.level | 0, trans = !!WORLD.trans;
-  if (WORLD.meadowDay) WORLD.meadowDay.visible = (lv === 0 || lv === 3) && !trans;
-  if (WORLD.meadowNight) WORLD.meadowNight.visible = lv === 1 && !trans;
+  const garden = lv === 0 || lv === 1, pool = lv === 3 || lv === 6;
+  const green = garden || pool;
+  const roof = lv === 7, music = lv === 8;
+  WORLD.musicStage.visible = music;
+  // Splittable meshes keep their level visibility while the parent is hidden
+  // during a transition; their chunks use that same visibility on the way up.
+  if (WORLD.meadowDay) WORLD.meadowDay.visible = green;
+  if (WORLD.meadowNight) WORLD.meadowNight.visible = (lv === 1 || lv === 6) && !trans;
   if (WORLD.egyptGroup) WORLD.egyptGroup.visible = lv === 2 && !trans;
-  if (WORLD.poolGroup) WORLD.poolGroup.visible = lv === 3 && !trans;
-  const green = lv !== 2;
-  if (WORLD.woods) WORLD.woods.visible = green;
-  if (WORLD.streetMesh) WORLD.streetMesh.visible = green;
-  if (WORLD.streetGlow) WORLD.streetGlow.visible = green;
-  if (WORLD.fence) WORLD.fence.visible = green;
+  if (WORLD.egyptMesh) WORLD.egyptMesh.visible = lv === 2;
+  if (WORLD.poolGroup) WORLD.poolGroup.visible = pool && !trans;
+  if (WORLD.roofStage) WORLD.roofStage.visible = roof;
+  const harbor = lv === 4, west = lv === 5;
+  WORLD.ground.visible = WORLD.lawnSides.visible = !harbor && !west && !roof && !music;
+  WORLD.lawnCenter.visible = !pool && !harbor && !west && !roof && !music;
+  WORLD.frontier.visible = west;
+  WORLD.ships.visible = harbor;
+  WORLD.sea.visible = harbor && !trans;
+  WORLD.door.visible = !harbor && !west && !roof && !music;
+  if (WORLD.poolDeck) WORLD.poolDeck.visible = pool;
+  if (WORLD.house) WORLD.house.visible = green;
+  for (const glow of WORLD.glows) glow.visible = green;
+  if (WORLD.dayHouse) WORLD.dayHouse.visible = green;
+  if (WORLD.dayGarden) WORLD.dayGarden.visible = green;
+  if (WORLD.woods) WORLD.woods.visible = pool;
+  if (WORLD.streetMesh) WORLD.streetMesh.visible = garden;
+  if (WORLD.streetDetail) WORLD.streetDetail.visible = garden;
+  if (WORLD.lamp) WORLD.lamp.visible = garden;
+  if (WORLD.streetGlow) WORLD.streetGlow.visible = garden;
+  if (WORLD.fence) WORLD.fence.visible = pool;
 }
 export function setLevelLook(level, instant) {
   level = clamp(level | 0, 0, LEVEL_COUNT - 1);
   WORLD.level = level;
-  WORLD.night = level === 1;
+  WORLD.night = level === 1 || level === 6;
   WORLD.egypt = level === 2;
-  WORLD.pool = level === 3;
+  WORLD.pool = level === 3 || level === 6;
   const L = WORLD.lights;
   if (L.hemi) {
-    if (level === 1) {
-      L.hemi.color.setHex(0x587db8); L.hemi.groundColor.setHex(0x242b3c); L.hemi.intensity = .95;
-      L.sun.color.setHex(0xb2cdf8); L.sun.intensity = 1.25; L.sun.position.set(-14, 26, -12);
+    if (level === 8) {
+      L.hemi.color.setHex(0xcac4ff); L.hemi.groundColor.setHex(0x533a85); L.hemi.intensity = 1.08;
+      L.sun.color.setHex(0xbeeaff); L.sun.intensity = 1.8; L.sun.position.set(-14, 28, 12);
+      L.fill.color.setHex(0xff4baf); L.fill.intensity = 1.3; L.fill.position.set(12, 8, -12);
+      L.warm.intensity = 0;
+    } else if (level === 7) {
+      L.hemi.color.setHex(0xffe8cb); L.hemi.groundColor.setHex(0x80604a); L.hemi.intensity = 1.28;
+      L.sun.color.setHex(0xffd7a4); L.sun.intensity = 2.62; L.sun.position.set(-13, 27, 15);
+      L.fill.color.setHex(0x96c4f0); L.fill.intensity = .62; L.fill.position.set(12, 9, -10);
+      L.warm.color.setHex(0xff9a50); L.warm.intensity = .18;
+    } else if (level === 1 || level === 6) {
+      L.hemi.color.setHex(0x587db8); L.hemi.groundColor.setHex(0x242b3c); L.hemi.intensity = level === 6 ? .86 : .95;
+      L.sun.color.setHex(0xb2cdf8); L.sun.intensity = level === 6 ? 1.02 : 1.25; L.sun.position.set(-14, 26, -12);
       L.fill.color.setHex(0x3a5f96); L.fill.intensity = .4; L.fill.position.set(12, 7, 9);
       L.warm.color.setHex(0xff9a50); L.warm.intensity = .05;
     } else if (level === 2) {
-      L.hemi.color.setHex(0xffe4b8); L.hemi.groundColor.setHex(0x6a4a2a); L.hemi.intensity = 1.26;
-      L.sun.color.setHex(0xffdca0); L.sun.intensity = 3.05; L.sun.position.set(16, 30, 16);
-      L.fill.color.setHex(0x9a7a8a); L.fill.intensity = .3; L.fill.position.set(-12, 8, -8);
+      L.hemi.color.setHex(0xffedd2); L.hemi.groundColor.setHex(0x6a4a2a); L.hemi.intensity = 1.26;
+      L.sun.color.setHex(0xffdaa2); L.sun.intensity = 2.64; L.sun.position.set(17, 23, 12);
+      L.fill.color.setHex(0x88b5da); L.fill.intensity = .65; L.fill.position.set(-12, 8, -8);
       L.warm.color.setHex(0xffa050); L.warm.intensity = .2;
+    } else if (level === 4) {
+      L.hemi.color.setHex(0xc2e4ff); L.hemi.groundColor.setHex(0x486580); L.hemi.intensity = 1.36;
+      L.sun.color.setHex(0xffdda4); L.sun.intensity = 2.6; L.sun.position.set(-12, 27, 14);
+      L.fill.color.setHex(0x94cbff); L.fill.intensity = .65; L.fill.position.set(14, 9, -11);
+      L.warm.color.setHex(0xff973d); L.warm.intensity = .24;
+    } else if (level === 5) {
+      L.hemi.color.setHex(0xffefd9); L.hemi.groundColor.setHex(0x834657); L.hemi.intensity = 1.26;
+      L.sun.color.setHex(0xffd49c); L.sun.intensity = 2.5; L.sun.position.set(-16, 26, 13);
+      L.fill.color.setHex(0x8ccaff); L.fill.intensity = .78; L.fill.position.set(13, 10, -9);
+      L.warm.color.setHex(0xff853b); L.warm.intensity = .18;
+    } else if (level === 0) {
+      L.hemi.color.setHex(0xc2def1); L.hemi.groundColor.setHex(0x64513a); L.hemi.intensity = 1.28;
+      L.sun.color.setHex(0xffe1b5); L.sun.intensity = 2.55; L.sun.position.set(14, 24, 15);
+      L.fill.color.setHex(0x91b6d4); L.fill.intensity = .52; L.fill.position.set(-10, 9, -7);
+      L.warm.color.setHex(0xff9a50); L.warm.intensity = .16;
     } else {
-      L.hemi.color.setHex(0x9fc4d8); L.hemi.groundColor.setHex(0x4a3a26); L.hemi.intensity = 1.16;
-      L.sun.color.setHex(0xffd2a0); L.sun.intensity = 2.7; L.sun.position.set(18, 28, 14);
+      L.hemi.color.setHex(0xc5ebff); L.hemi.groundColor.setHex(0x656043); L.hemi.intensity = 1.36;
+      L.sun.color.setHex(0xffeac4); L.sun.intensity = 2.5; L.sun.position.set(-9, 25, -18);
       L.fill.color.setHex(0x7fa8cc); L.fill.intensity = .58; L.fill.position.set(-10, 9, -7);
       L.warm.color.setHex(0xff9a50); L.warm.intensity = .2;
     }
   }
-  R.renderer.setClearColor(level === 1 ? NIGHT_CLEAR : (level === 2 ? EGYPT_CLEAR : DAY_CLEAR), 1);
+  const clear = [DAY_CLEAR, NIGHT_CLEAR, EGYPT_CLEAR, POOL_CLEAR, POOL_CLEAR, WEST_CLEAR, POOL_NIGHT_CLEAR, ROOF_CLEAR, new THREE.Color(0x110d2c)];
+  R.renderer.setClearColor(clear[level] ?? DAY_CLEAR, 1);
+  R.mats.comp.uniforms.uGrade.value.z = level === 1 || level === 6 ? .5 : .3;
   // Tint the baked terrain colours: moonlit blue, or sun-baked sand; the MC
   // plants keep their own materials and stay readable.
-  if (MAT.world && MAT.world.color) MAT.world.color.setHex(level === 1 ? 0xc0cce6 : (level === 2 ? 0xffe4ba : 0xffffff));
+  if (MAT.world && MAT.world.color) MAT.world.color.setHex(level === 1 || level === 6 ? 0xc0cce6 : (level === 2 ? 0xfff4df : 0xffffff));
   // A faint self-glow keeps the zombies and the MC plants readable against
   // the moonlit ground instead of turning into black silhouettes.
-  const lift = level === 1 ? 0x121a26 : 0x000000;
+  const lift = level === 1 || level === 6 ? 0x121a26 : 0x000000;
   if (MAT.inst && MAT.inst.emissive) MAT.inst.emissive.setHex(lift);
   if (typeof MC_ASSET !== 'undefined' && MC_ASSET) {
-    if (MC_ASSET.headMat.emissive) MC_ASSET.headMat.emissive.setHex(level === 1 ? 0x0b0f16 : 0x000000);
-    if (MC_ASSET.blockMat.emissive) MC_ASSET.blockMat.emissive.setHex(level === 1 ? 0x0d1116 : 0x000000);
+    if (MC_ASSET.headMat.emissive) MC_ASSET.headMat.emissive.setHex(level === 1 || level === 6 ? 0x0b0f16 : 0x000000);
+    if (MC_ASSET.blockMat.emissive) MC_ASSET.blockMat.emissive.setHex(level === 1 || level === 6 ? 0x0d1116 : 0x000000);
   }
   applyLevelVisibility();
 }
@@ -701,7 +667,6 @@ function initWorldShatter() {
   R.scene.add(group);
   WORLD.group.traverse(o => { if (o.isMesh && !o.userData.noSplit) meshes.push(o); });
   for (const mesh of meshes) {
-    const isDayMeadow = mesh === WORLD.meadowDay;
     const g = mesh.geometry, A = g.attributes;
     if (!A.position || !A.normal || !A.uv || !A.aSurf) continue;
     const pos = A.position.array, nrm = A.normal.array, col = A.color ? A.color.array : null;
@@ -737,7 +702,7 @@ function initWorldShatter() {
       pm.castShadow = false; pm.receiveShadow = true; pm.visible = false;
       pm.position.set(ox, 0, oz);
       group.add(pm);
-      pieces.push({ mesh: pm, cx: ox, cy: 0, cz: oz, spin: new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)), delay: 0, dusted: false, set: false, dayMeadow: isDayMeadow, egyptHide: !!mesh.userData.egyptHide });
+      pieces.push({ mesh: pm, source: mesh, cx: ox, cy: 0, cz: oz, spin: new THREE.Vector3(frr(-1, 1), frr(-1, 1), frr(-1, 1)), delay: 0, dusted: false, set: false });
     }
   }
   WORLD.split = { group, pieces, meshes, ready: true };
@@ -749,15 +714,15 @@ export function worldCrumble() {
   WORLD.group.visible = false;
   S.group.visible = true;
   for (const p of S.pieces) {
-    p.delay = rr(0, .7) + Math.hypot(p.cx, p.cz) * .038;
-    p.mesh.visible = true;
+    p.delay = frr(0, .7) + Math.hypot(p.cx, p.cz) * .038;
+    p.mesh.visible = p.source.visible;
     p.mesh.position.set(p.cx, p.cy, p.cz);
     p.mesh.rotation.set(0, 0, 0);
     p.dusted = false; p.set = false;
   }
   // A puff of dust around the rim as the lawn lets go.
   for (let i = 0; i < 46; i++) {
-    const x = rr(-LAWN_X, LAWN_X), z = rr(-LAWN_Z, LAWN_Z);
+    const x = frr(-LAWN_X, LAWN_X), z = frr(-LAWN_Z, LAWN_Z);
     fxBurst(x, .12, z, 2, COL.earthD, 1.3, .08, .55, { grav: 2.2 });
   }
 }
@@ -768,7 +733,7 @@ export function worldRise() {
   WORLD.group.visible = false;
   S.group.visible = true;
   for (const p of S.pieces) {
-    p.delay = rr(.05, .25) + Math.hypot(p.cx, p.cz) * .03;
+    p.delay = frr(.05, .25) + Math.hypot(p.cx, p.cz) * .03;
     p.mesh.visible = false;
     p.mesh.position.set(p.cx, -34, p.cz);
     p.mesh.rotation.set(p.spin.x * .5, p.spin.y * .4, p.spin.z * .5);
@@ -783,8 +748,7 @@ export function updateWorldTransition(dt) {
   if (T.phase === 'crumble') {
     let done = true;
     for (const p of S.pieces) {
-      if (p.dayMeadow && (WORLD.night || WORLD.egypt)) { p.mesh.visible = false; continue; }
-      if (p.egyptHide && WORLD.egypt) { p.mesh.visible = false; continue; }
+      if (!p.source.visible) continue;
       const u = T.t - p.delay;
       if (u < 0) { done = false; continue; }
       const y = p.cy - 7 * u * u - u * 1.4;
@@ -793,7 +757,7 @@ export function updateWorldTransition(dt) {
       if (!p.dusted) {
         p.dusted = true;
         fxBurst(p.cx, .16, p.cz, 3, COL.earthD, 1.5, .085, .55, { grav: 3 });
-        if (rnd() < .05) G.shake = Math.max(G.shake, .16);
+        if (frnd() < .05) G.shake = Math.max(G.shake, .16);
       }
       if (y > -60) done = false; else p.mesh.visible = false;
     }
@@ -805,8 +769,7 @@ export function updateWorldTransition(dt) {
   } else if (T.phase === 'rise') {
     let done = true;
     for (const p of S.pieces) {
-      if (p.dayMeadow && (WORLD.night || WORLD.egypt)) { p.mesh.visible = false; continue; }
-      if (p.egyptHide && WORLD.egypt) { p.mesh.visible = false; continue; }
+      if (!p.source.visible) continue;
       const u = (T.t - p.delay) / 1.2;
       if (u < 0) { done = false; continue; }
       p.mesh.visible = true;
@@ -816,8 +779,8 @@ export function updateWorldTransition(dt) {
         if (!p.set) {
           p.set = true;
           fxBurst(p.cx, .2, p.cz, 5, COL.stoneL, 1.6, .08, .5, { grav: 2.5 });
-          if (rnd() < .2) G.shake = Math.max(G.shake, .16);
-          if (rnd() < .12) sfx('hammer');
+          if (frnd() < .2) G.shake = Math.max(G.shake, .16);
+          if (frnd() < .12) sfx('hammer');
         }
         continue;
       }

@@ -12,7 +12,7 @@ const def: PlantDef = {
   kind: 'fume',
   rate: 1.45,
   dmg: 20,
-  range: 24,
+  range: 18,
   behavior: fume(),
 };
 

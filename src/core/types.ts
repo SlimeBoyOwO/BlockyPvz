@@ -9,7 +9,8 @@ import type { FxPort } from './ports';
 
 export type PlantKind =
   | 'shoot' | 'sun' | 'wall' | 'mine' | 'freeze' | 'bomb' | 'chomp' | 'bonk'
-  | 'lob' | 'fume' | 'scare' | 'lure' | 'icebomb' | 'hypno' | 'gravebuster' | 'lily' | 'custom';
+  | 'lob' | 'fume' | 'scare' | 'lure' | 'icebomb' | 'hypno' | 'gravebuster' | 'lily'
+  | 'squash' | 'custom';
 
 export interface PlantDef {
   id: string;
@@ -47,6 +48,8 @@ export interface PlantDef {
   shy?: number;
   time?: number;
   crater?: number;
+  /** Square footprint of the crater in cells (odd, default 1). */
+  craterSize?: number;
   baseY?: number;
   mouthX?: number;
   mouthY?: number;
@@ -76,6 +79,7 @@ export interface ZombieBehavior {
 }
 
 export interface ZombieDef {
+  lane?: 'water' | 'land';
   id: string;
   hp: number;
   spd: number;
@@ -84,15 +88,40 @@ export interface ZombieDef {
   behavior?: ZombieBehavior;
 }
 
+/** Choreographed world-entry move: a pole leap or a wind-blown tumble. */
+export interface ZombieEntry {
+  kind: 'jump' | 'blow';
+  t: number;
+  dur: number;
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  arc: number;
+  /** Accumulator for repeated entrance trail particles. */
+  fxT?: number;
+}
+
+/** Bonus wave-8 event for a world and difficulty (hard / lunatic). */
+export interface SpecialEventDef {
+  id: string;
+  level: number;
+  wave: number;
+  title: string;
+  count(difficulty: GameState['difficulty']): number;
+  trigger(ctx: SimContext, count: number): void;
+}
+
 export interface LevelDef {
   id: number;
-  key: 'day' | 'night' | 'egypt' | 'pool';
+  key: 'day' | 'night' | 'egypt' | 'pool' | 'harbor' | 'west' | 'poolnight' | 'roof' | 'music';
   name: string;
   title: string;
   win: string;
   rise: string;
   next: string;
-  theme: 'day' | 'night' | 'egypt' | 'pool';
+  theme: 'day' | 'night' | 'egypt' | 'pool' | 'harbor' | 'west' | 'poolnight' | 'roof' | 'music';
   page: number;
   startSun: number;
   skyRange: [number, number];
@@ -101,6 +130,8 @@ export interface LevelDef {
   graves: boolean;
   /** Rows that are open water. Only lily pads may be planted there directly. */
   waterRows?: number[];
+  /** Full-width home deck followed by boarding lanes over open sea. */
+  boarding?: { homeCols: number; rows: number[] };
   intro(wave: number): string | null;
   roster(wave: number, rng: Rng): string;
 }
@@ -110,6 +141,10 @@ export interface LevelDef {
 // ---------------------------------------------------------------------------
 
 export interface Plant {
+  spinStart?: number;
+  stacks?: number;
+  crushed?: boolean;
+  charges?: number;
   id: number;
   kind: string;
   def: PlantDef;
@@ -126,6 +161,11 @@ export interface Plant {
   recoil: number;
   pulse: number;
   wobble: number;
+  /** Plant time when an umbrella canopy last snapped open. */
+  openAt?: number;
+  /** Sniper pea: remaining aim telegraph time and its full duration. */
+  aim?: number;
+  aimDur?: number;
   dead: boolean;
   arm: number;
   armed: boolean;
@@ -142,6 +182,7 @@ export interface Plant {
   grown: boolean;
   hidden: boolean;
   punchDir: number;
+  squashOffset?: number;
   baseY: number;
   mouthX: number;
   mouthY: number;
@@ -150,9 +191,51 @@ export interface Plant {
   pad?: Plant | null;
   /** The plant standing on this lily pad, if any. */
   rider?: Plant | null;
+  /** Remaining protection from a pumpkin shell planted over this plant. */
+  shellHp?: number;
+  shellMax?: number;
+  /** Blover spin-up before it removes itself after releasing its gust. */
+  bloverT?: number;
+  /** Armor held by a magnet-shroom; renderer animates the flight and carry. */
+  magnetHold?: { zombieType: string; fromX: number; fromY: number; fromZ: number; age: number; dur: number };
+  /** A ladder zombie has propped a ladder on this plant, so walkers pass it. */
+  ladder?: boolean;
+}
+
+export interface Basketball {
+  id: number;
+  row: number;
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  y1: number;
+  z1: number;
+  t: number;
+  dur: number;
+  spin: number;
+  dmg: number;
+  targetId: number;
+  deflected?: boolean;
+}
+
+export interface RollingBarrel {
+  owner: Zombie;
+  row: number;
+  x: number;
+  z: number;
+  hp: number;
 }
 
 export interface Zombie {
+  bean?: { delay: number; damage: number; duration: number };
+  sporeTime?: number;
+  surfacedAt?: number;
+  shotClock?: number;
+  danceTime?: number;
+  burrowing?: boolean;
+  reverse?: boolean;
+  released?: boolean;
   id: number;
   type: string;
   def: ZombieDef;
@@ -174,17 +257,33 @@ export interface Zombie {
   dying: boolean;
   dead: boolean;
   dieT: number;
+  armLoss?: { time: number; x: number; y: number; z: number; impulse: number };
+  deathImpulse?: number;
   scale: number;
   yaw: number;
   tint: [number, number, number];
   tint0: [number, number, number];
   freeze: number;
   stun: number;
+  /** Remaining time with butter stuck on this zombie's head (visual for kernel-pult butter). */
+  butterT?: number;
   slow: number;
+  /** Slow effect applied when the current full freeze ends. */
+  thawSlow?: number;
+  misstep?: boolean;
+  volley?: number[];
+  slam?: { time: number; target: Plant };
+  carryingImp?: boolean;
+  throwTime?: number;
+  flight?: { sea?: boolean; height?: number; x: number; from: number; z: number; elapsed: number; duration: number };
+  submerged?: boolean;
+  lastIceCol?: number;
   vaulted: boolean;
   vaultT: number;
   vaultFrom: number;
   vaultTo: number;
+  /** Special-event entrance currently carrying this zombie onto the lawn. */
+  entry?: ZombieEntry;
   groan: number;
   bite: number;
   emberT: number;
@@ -195,12 +294,59 @@ export interface Zombie {
   lure: Plant | null;
   boneCd: number;
   throwT: number;
+  formation?: { leader: Zombie; slot: number };
+  stolenSun?: number;
   sumCd: number;
   sumCount: number;
   riseT: number;
+  /** Jack-in-the-box fuse; explodes before it runs out. */
+  boomT?: number;
+  /** The pogo stick was pulled away by a magnet-shroom. */
+  pogoLost?: boolean;
+  /** In-place takeoff hops before a pogo zombie vaults over a plant. */
+  pogoPrep?: number;
+  pogoHop?: number;
+  /** A plantern has exposed this zombie's hiding place. */
+  revealed?: boolean;
+  /** Ladder zombie: carried ladder still available, and basketball cart cooldown. */
+  hasLadder?: boolean;
+  bballCd?: number;
+  /** Basketball cart: shots thrown so far, and whether it now drives on the lane. */
+  bballShots?: number;
+  bballDrive?: boolean;
+  /** Gentleman umbrella zombie: remaining lobbed shots deflected. */
+  umbrellaCharges?: number;
+  /** Zombie time when the gentleman's umbrella last snapped open. */
+  umbrellaOpenAt?: number;
+  /** Bungee zombie: target, phase and phase timer. */
+  bungee?: {
+    target: Plant | null;
+    phase: 'aim' | 'drop' | 'hang' | 'lift';
+    t: number;
+    /** Air-raid variant: dive onto a cell, drop a buckethead and leave. */
+    airdrop?: boolean;
+    /** True after it successfully carries a plant off (retreats silently). */
+    stole?: boolean;
+    /** Landing lane for the air-raid drop. */
+    dropRow?: number;
+  };
+  /** Gunslinger zombie: marked plant ids, phase timer and next shot slot. */
+  gunslinger?: {
+    phase: 'aim' | 'fire';
+    t: number;
+    targets: number[];
+    next: number;
+    nextAt: number;
+  };
 }
 
 export interface Pea {
+  pierce?: { kind: 'boomerang' | 'sniper' | 'spike'; origin: number; hits: Set<number>; targets: Set<number>; spin: number };
+  /** Free-flying starfruit bullet; moves in the ground plane along one star point. */
+  star?: { vx: number; vz: number; spin: number };
+  /** Fired from a sloped roof column: flat shots hit the next roof step. */
+  roofBlocked?: boolean;
+  reverse?: boolean;
   id: number;
   x: number;
   y: number;
@@ -211,15 +357,20 @@ export interface Pea {
   dmg: number;
   ice: boolean;
   spore: boolean;
+  coconut?: boolean;
+  splashDmg?: number;
+  fire: boolean;
 }
 
 export interface Lob {
+  frost?: boolean;
   id: number;
   row: number;
   x0: number;
   y0: number;
   z0: number;
   x1: number;
+  y1?: number;
   z1: number;
   t: number;
   dur: number;
@@ -245,6 +396,7 @@ export interface Sun {
   t: number;
   life: number;
   val: number;
+  pulledBy?: Zombie;
   auto: number;
 }
 
@@ -264,9 +416,12 @@ export interface Grave {
 }
 
 export interface Crater {
+  ice?: boolean;
   id: number;
   row: number;
   col: number;
+  /** Square footprint in cells; 1 (or omitted) is a single tile. */
+  size?: number;
   x: number;
   z: number;
   until: number;
@@ -287,25 +442,30 @@ export interface Bone {
 }
 
 export interface QueueItem {
+  formationSize?: number;
   at: number;
   row: number;
   type: string;
-  hpMul: number;
-  spdMul: number;
 }
 
 export interface GameState {
+  difficulty: 'easy' | 'normal' | 'hard' | 'lunatic';
+  waveBudget: number;
   t: number;
   state: 'play' | 'over' | 'won' | 'transition';
   paused: boolean;
   sun: number;
+  savedSun?: number;
   wave: number;
   best: number;
   kills: number;
   plants: Plant[];
+  cartRows: number[];
+  barrels: RollingBarrel[];
   zombies: Zombie[];
   peas: Pea[];
   lobs: Lob[];
+  balls: Basketball[];
   suns: Sun[];
   queue: QueueItem[];
   grid: (Plant | null)[][];
@@ -322,11 +482,14 @@ export interface GameState {
   waveTotal: number;
   waveKilled: number;
   level: number;
-  phase: 'play' | 'crumble' | 'rise';
+  phase: 'play' | 'crumble' | 'rise' | 'ready';
   phaseT: number;
   toLevel: number;
   nextId: number;
   sandT: number;
+  /** Seconds of remaining blover fog clear, and elapsed fog return timer. */
+  fogClear: number;
+  fogReturn: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -345,13 +508,14 @@ export interface SimContext {
   bonkTarget(p: Plant, reach: number): Zombie | Grave | null;
   zombieInRowNear(p: Plant, rad: number): boolean;
 
-  firePea(p: Plant, back?: number, ice?: boolean, spore?: boolean): Pea | null;
+  firePea(p: Plant, back?: number, ice?: boolean, spore?: boolean, row?: number): Pea | null;
+  fireStar(p: Plant, angle: number): Pea | null;
   fireLob(p: Plant, target: Zombie | Grave, butterOverride?: boolean): Lob | null;
   spawnSun(x: number, y: number, z: number, sky: boolean, val?: number): Sun;
   blastAt(x: number, z: number, radius: number, dmg: number, col: number[], hot?: number[]): void;
   freezeCell(x: number, row: number, dur: number): boolean;
 
-  hitZombie(z: Zombie, dmg: number, pierce?: boolean, o?: { bypassDoor?: boolean }): void;
+  hitZombie(z: Zombie, dmg: number, pierce?: boolean, o?: { bypassDoor?: boolean; both?: boolean; impulse?: number }): void;
   hurtGrave(g: Grave, dmg: number): void;
   hurtPlant(p: Plant, dmg: number, by?: Zombie): void;
   killPlant(p: Plant): void;
@@ -359,14 +523,17 @@ export interface SimContext {
   charmZombie(z: Zombie, p: Plant): void;
   extinguishTorch(z: Zombie): void;
   startZombieDeath(z: Zombie): void;
+  /** Remove a zombie silently, without death animation, particles or kill credit. */
+  despawnZombie(z: Zombie): void;
   breakArmor(z: Zombie): void;
 
   spawnZombie(row: number, o?: { type?: string; x?: number; hpMul?: number; spdMul?: number }): Zombie | null;
   makeGrave(row: number, col: number, o?: { rise?: number; quiet?: boolean }): Grave | null;
-  makeCrater(row: number, col: number, dur: number): Crater;
+  makeCrater(row: number, col: number, dur: number, size?: number): Crater;
   graveAt(row: number, col: number): Grave | null;
   craterAt(row: number, col: number): Crater | null;
   throwBone(z: Zombie, row?: number, col?: number): Bone | null;
+  throwBasketball(z: Zombie, target: Plant): Basketball | null;
 
   emit(event: GameEvent): void;
 }

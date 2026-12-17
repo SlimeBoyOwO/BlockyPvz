@@ -1,6 +1,6 @@
 # Lawnwatch
 
-A tiny 3D isometric Plants vs. Zombies in a single HTML file. One house, one street, a 10×18 lawn that changes from a sunlit garden to a moonlit night lawn, an Ancient Egypt dig and a backyard pool; eleven zombie kinds (wrapped in linen for Egypt), gravestones and twenty-four plants.
+A tiny 3D isometric Plants vs. Zombies in a single HTML file. One house, one street, a 10×18 lawn that changes from a sunlit garden to a moonlit night lawn, an Ancient Egypt dig and a backyard pool; eleven zombie kinds (wrapped in linen for Egypt), gravestones and twenty-seven plants.
 
 The source is now a **Vite + TypeScript + three.js** project with a **Vue 3 start menu**. The build still produces one self-contained `index.html` that runs from `file://` with no server, no network and no external assets.
 
@@ -8,18 +8,18 @@ The source is now a **Vite + TypeScript + three.js** project with a **Vue 3 star
 
 - **A ten-lane, eighteen-column lawn** between a timber-framed house and a street. Every cell is a 2×2 grass square with the plant set in the middle.
 - **A finite diorama tray:** the whole yard sits on a thick, layered slab of earth and rock with chamfered edges, surrounded by woods, meadow and a street.
-- **Twenty-four plants**, each with its own model and behaviour:
+- **Twenty-seven plants**, each with its own model and behaviour:
   - Day: peashooter (100), sunflower (50), wall-nut (50, 4000 HP), potato mine (25), iceberg lettuce (free), cherry bomb (150), repeater (200, two peas), snow pea (175), chomper (150, swallows a zombie whole).
   - Night: sun-shroom (25, grows into the big cap), puff-shroom (free), fume-shroom (75, sprays through screen doors), scaredy-shroom (25, ducks when a zombie is close), sweet potato (75, 4000 HP, pulls walkers into its lane), hypno-shroom (75, 60 HP, charms its eater), ice-shroom (75, freezes the lawn), doom-shroom (125, huge blast and crater), grave buster (25).
   - Egypt: Bonk Choy (150, punches either side within two cells), cabbage-pult (100), kernel-pult (100, butter stuns), melon-pult (300, splash), gatling pea (450, four peas one at a time).
-  - Pool: lily pad (25, 300 HP, the only plant that can go on open water; other plants are planted on top of it).
+  - Pool: lily pad (25, 300 HP, the only plant that can go on open water; other plants are planted on top of it), squash (50, leaps on a nearby zombie), three-peater (325, fires into three lanes) and tall-nut (125, 8000 HP). Zombies walking in the water lanes wear a swim ring.
 - **Four seed pages:** `P1` day, `P2` mushrooms, `P3` Egypt, `P4` pool. All pages are always available; the level chooses which one opens, and `Tab` or the page chip cycles them.
 - **Eleven zombies:** basic, conehead, buckethead, pole vaulter, torch, newspaper, screen-door, football, skeleton, dog-head (throws a bone that raises a grave) and necromancer (summons one to three undead from nearby graves).
 - **Four lawns and a terrain break:** day → night → Egypt → pool. The whole diorama is torn into chunks, dropped into the dark and raised back with dust and shake. Egypt replaces grass with sand, woods with dunes, palms, cacti, pyramids, obelisks and braziers. The pool floods four lanes with tiled water, foam lane ropes and a stone coping.
 - **A start menu:** Vue 3 overlay with the four lawns, best-wave records, a short briefing and a sound toggle. The game behind it stays paused until you enter.
 - **Sun**, falling pickups and sunflower gifts. Click or tap a sun; an uncollected sun is picked up automatically after five seconds.
 - **A free camera**, a shovel, a wave rail, best-wave tracking, synthesized audio and a miniature low-resolution dithered look.
-- **A model studio:** `studio.html` reconstructs all 54 BDEngine item-display models from `pvzData.yml`.
+- **A model studio:** `studio.html` reconstructs all 55 BDEngine item-display models from `pvzData.yml`.
 
 ## Architecture
 
@@ -120,7 +120,7 @@ The Playwright suites drive the built `index.html`:
 | `tools/test_night.py` | Night lawn, mushrooms, graves, screen doors, terrain swap |
 | `tools/test_more.py` | Graves, football, hypno, doom, ice, summons, mobile pages |
 | `tools/test_egypt.py` | Egypt lawn, mummy skins, pults, butter, melon, gatling burst |
-| `tools/test_pool.py` | Pool world, water planting, lily pads and riders, roster |
+| `tools/test_pool.py` | Pool world, water planting, lily pads and riders, swim rings, squash/three-peater/tall-nut, roster |
 | `tools/test_studio.py` | Studio model archive |
 
 Bare URLs open the game with the start menu; tests use `#nomenu` (or `#night` / `#egypt` / `#pool`, which already skip it) so the HUD is immediately interactive.

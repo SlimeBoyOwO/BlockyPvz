@@ -3,8 +3,13 @@ import day from './day';
 import night from './night';
 import egypt from './egypt';
 import pool from './pool';
+import west from './west';
+import harbor from './harbor';
+import poolnight from './poolnight';
+import roof from './roof';
+import music from './music';
 
-export const LEVELS: LevelDef[] = [day, night, egypt, pool];
+export const LEVELS: LevelDef[] = [day, night, egypt, pool, harbor, west, poolnight, roof, music];
 export const LEVEL_COUNT = LEVELS.length;
 
 export function nextLevel(level: number): number {
@@ -21,5 +26,11 @@ export function isWaterRow(level: number, row: number): boolean {
 
 export function waveLabel(level: number, wave: number): string {
   if (!wave) return 'READY';
-  return (level === 1 ? 'NIGHT ' : level === 2 ? 'EGYPT ' : level === 3 ? 'POOL ' : 'WAVE ') + wave;
+  return (level ? levelName(level) : 'WAVE') + ' ' + wave;
+}
+
+/** Open sea is missing terrain, not a pool lane. */
+export function isOpenSea(level: number, row: number, col: number): boolean {
+  const deck = LEVELS[level]?.boarding;
+  return !!deck && col >= deck.homeCols && !deck.rows.includes(row);
 }

@@ -5,7 +5,7 @@ const def: PlantDef = {
   id: 'melon',
   name: 'MELON-PULT',
   cost: 300,
-  cd: 30,
+  cd: 5,
   hp: 300,
   page: 2,
   model: 'melon',

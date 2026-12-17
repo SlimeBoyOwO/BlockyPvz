@@ -10,6 +10,7 @@ export type GameEvent =
   | { type: 'crater:spawned'; craterId: number }
   | { type: 'bone:thrown'; boneId: number }
   | { type: 'wave:start'; wave: number }
+  | { type: 'special:start'; id: string; title: string; count: number }
   | { type: 'game:over'; wave: number }
   | { type: 'game:won' }
   | { type: 'level:rise'; level: number }

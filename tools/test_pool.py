@@ -25,6 +25,7 @@ with sync_playwright() as p:
     print('pool boot', js("({level:__pvz.G.level, pool:__pvz.WORLD.pool, water:__pvz.WORLD.poolGroup.visible, woods:__pvz.WORLD.woods.visible, page:__pvz.G.cardPage, rows:__pvz.LEVELS[3].waterRows, cards:__pvz.UI.U.cards.map(c=>c.kind)})"))
     print('lily icon', js("!!__pvz.PLANT_ICON.cvs.lily"))
     print('lily def', js("[__pvz.PLANT.lily.cost, __pvz.PLANT.lily.hp, __pvz.PLANT.lily.kind, __pvz.PLANT.lily.page]"))
+    print('pool plants', js("[['squash','threepeater','tallnut'].map(k => __pvz.PLANT[k] && [__pvz.PLANT[k].cost, __pvz.PLANT[k].hp, __pvz.PLANT[k].kind, __pvz.PLANT[k].page]), ['squash','threepeater','tallnut'].map(k => !!__pvz.PLANT_ICON.cvs[k])]"))
     print('levels', js("[__pvz.LEVELS.length, __pvz.nextLevel(2), __pvz.nextLevel(3)]"))
 
     # --- water only takes a lily pad; a pad then takes any other plant ---
@@ -66,6 +67,37 @@ with sync_playwright() as p:
     print('shovel rider', js("[__s1, __sp.dead, __spad.dead, __pvz.G.grid[3][4] === __spad, !!__spad.rider]"))
     print('shovel pad', js("[__pvz.shovelAt(3, 4), __spad.dead, __pvz.G.grid[3][4]]"))
 
+    # --- zombies in a water lane wear a swim ring; land lanes do not ---
+    js("""() => {
+      __pvz.newGame(3); __pvz.G.waveNext = 9999; __pvz.G.skyNext = 9999;
+      window.__sw = __pvz.spawnZombie(4, {x: 2});
+      window.__swl = __pvz.spawnZombie(0, {x: 2});
+      __pvz.tick(2, 1/30);
+    }""")
+    print('swim ring', js("[!!__pvz.view.zombie(__sw).swim, __pvz.view.zombie(__sw).swim.visible, __pvz.view.zombie(__swl).swim.visible]"))
+    js("__sw.row = 0; __sw.z = 10; __pvz.tick(1, 1/30)")
+    print('ring off water', js("__pvz.view.zombie(__sw).swim.visible"))
+
+    # --- three-peater fires into its own lane and the two neighbours ---
+    js("""() => {
+      __pvz.newGame(3); __pvz.G.waveNext = 9999; __pvz.G.skyNext = 9999;
+      __pvz.plantAt(1, 4, 'threepeater');
+      window.__tp = __pvz.G.plants[0];
+      __pvz.G.plants[0].fire = 0;
+      __pvz.spawnZombie(0, {x: 14}); __pvz.spawnZombie(1, {x: 14}); __pvz.spawnZombie(2, {x: 14});
+      __pvz.tick(10, 1/30);
+    }""")
+    print('threepeater', js("[__tp.kind, __pvz.G.peas.length, [...new Set(__pvz.G.peas.map(q => q.row))].sort()]"))
+
+    # --- squash leaps at a nearby zombie and flattens it ---
+    js("""() => {
+      __pvz.newGame(3); __pvz.G.waveNext = 9999; __pvz.G.skyNext = 9999;
+      __pvz.plantAt(1, 4, 'squash'); window.__sq = __pvz.G.plants[0];
+      window.__sqz = __pvz.spawnZombie(1, {x: __sq.x + 1.2});
+      __pvz.tick(40, 1/30);
+    }""")
+    print('squash', js("[__sq.dead, __sqz.dying || __sqz.dead, __sq.hp, __sqz.hp]"))
+
     # --- a cherry bomb on a pad goes off and leaves the pad ---
     js("""() => {
       __pvz.newGame(3); __pvz.G.waveNext = 9999; __pvz.G.skyNext = 9999;
@@ -106,6 +138,10 @@ with sync_playwright() as p:
       __pvz.plantAt(5, 4, 'lily'); __pvz.plantAt(5, 4, 'wall');
       __pvz.plantAt(6, 3, 'lily'); __pvz.plantAt(6, 3, 'repeater');
       __pvz.plantAt(2, 4, 'sun');
+      __pvz.plantAt(1, 2, 'squash');
+      __pvz.plantAt(1, 6, 'threepeater');
+      __pvz.plantAt(2, 6, 'tallnut');
+      __pvz.spawnZombie(3, {x: 8, type: 'basic'});
       __pvz.spawnZombie(4, {x: 4, type: 'cone'});
       __pvz.spawnZombie(5, {x: 6, type: 'bucket'});
       __pvz.tick(30, 1/30);

@@ -1,5 +1,5 @@
 import type { SimContext } from '../core/types';
-import { MAX_WAVE } from '../core/config';
+import { maxWaveFor } from '../core/config';
 import { saveBest } from '../core/storage';
 
 export function houseBreached(ctx: SimContext): void {
@@ -24,8 +24,9 @@ export function lawnDefended(ctx: SimContext): void {
   state.selected = null;
   state.shovel = false;
   state.shake = 0.4;
-  if (MAX_WAVE > state.best) {
-    state.best = MAX_WAVE;
+  const total = maxWaveFor(state.level);
+  if (total > state.best) {
+    state.best = total;
     saveBest(state.level, state.best);
   }
   ctx.sfx('win');

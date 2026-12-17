@@ -16,7 +16,8 @@ export const SKIP_MENU = !!(
   HASH.nomenu ||
   HASH.egypt ||
   HASH.night ||
-  HASH.pool ||
+  HASH.pool || HASH.poolnight ||
+  HASH.west || HASH.harbor || HASH.roof || HASH.music ||
   HASH.ff ||
   HASH.classic
 );

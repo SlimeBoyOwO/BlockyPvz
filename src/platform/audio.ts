@@ -91,6 +91,21 @@ export function sfx(name: string) {
     case 'groan': tone(rr(86, 102), rr(62, 74), 0.65, 'sawtooth', 0.028); break;
     case 'die': tone(160, 52, 0.38, 'square', 0.038); burst(0.22, 0.045, 700, 130); break;
     case 'plantDie': burst(0.25, 0.06, 700, 140, 0, 1.5); tone(150, 70, 0.25, 'triangle', 0.04); break;
+    case 'ready': tone(190, 245, .29, 'triangle', .16); tone(380, 490, .2, 'square', .026); break;
+    case 'set': tone(250, 330, .29, 'triangle', .16); tone(500, 660, .2, 'square', .026); break;
+    case 'plantGo': [392, 494, 587, 784].forEach((f, i) => tone(f, f, .34, 'triangle', .13, i * .052)); break;
+    case 'puff': tone(165, 40, .38, 'sawtooth', .07); tone(90, 45, .17, 'square', .04, .16); break;
+    case 'flock': for (let i = 0; i < 3; i++) tone(980, 1590, .08, 'sine', .04, .095 * i); break;
+    case 'revolver': burst(.13, .21, 3600, 180, 0, 1.4); tone(220, 46, .17, 'triangle', .17); break;
+    case 'sniper': burst(.11, .3, 4800, 130, 0, 1.9); tone(300, 40, .16, 'sawtooth', .16); tone(120, 45, .22, 'triangle', .12); break;
+    case 'piano': for (const f of [196, 247, 294]) tone(f, f * .995, .3, 'triangle', .06); break;
+    case 'alarm':
+      for (const t of [0, .59, 1.18]) {
+        tone(330, 695, .34, 'sawtooth', .045, t);
+        tone(695, 330, .25, 'triangle', .075, t + .32);
+        tone(165, 348, .49, 'triangle', .055, t);
+      }
+      break;
     case 'horn': tone(196, 147, 0.55, 'sawtooth', 0.04); tone(98, 73, 0.75, 'triangle', 0.05); break;
     case 'over': tone(220, 48, 1.1, 'sawtooth', 0.055); burst(0.9, 0.045, 500, 55, 0.05); break;
     case 'win':

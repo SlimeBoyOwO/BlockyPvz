@@ -9,6 +9,7 @@ export interface HudHooks {
   clearHover(): void;
   resetUI(): void;
   bannerForWave(level: number, wave: number): void;
+  bannerWarning(text: string, dur?: number): void;
 }
 
 export const HOOKS: HudHooks = {
@@ -19,4 +20,5 @@ export const HOOKS: HudHooks = {
   clearHover() {},
   resetUI() {},
   bannerForWave() {},
+  bannerWarning() {},
 };

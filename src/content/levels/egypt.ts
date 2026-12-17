@@ -17,7 +17,7 @@ const egypt: LevelDef = {
   door: 4,
   graves: true,
   intro(wave) {
-    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 5 ? 'dog' : wave === 6 ? 'necro' : null;
+    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 5 ? 'dog' : wave === 6 ? 'necro' : wave === 7 ? 'ra' : wave === 8 ? 'pharaoh' : null;
   },
   roster(wave, rng) {
     return zombieTypeForWave(wave, 2, rng);

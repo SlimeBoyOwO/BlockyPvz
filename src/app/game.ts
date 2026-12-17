@@ -6,21 +6,34 @@ import { LEVELS } from '../content/levels';
 import { SH } from '../render/state';
 import { WORLD, setLevelLook, worldRise, updateWorldTransition } from '../render/world';
 import { updateFX, fxPart } from '../render/gfx';
+import { updateAtmosphere, ATMOS } from '../render/atmosphere';
 import { sfx } from '../platform/audio';
 import { HOOKS } from './hooks';
 import { SIM, VIEW } from './runtime';
-import { resetRun } from './actions';
+import { resetRun, spawnRoofPots } from './actions';
 import { updateSim } from '../sim/systems/update';
+import { beginLawnCamera, updateLawnCamera } from '../render/camera';
 
 export function updateGame(dt: number) {
   G.t += dt;
   SH.uTime.value = G.t;
+  updateAtmosphere(dt);
 
+  if (G.phase === 'ready') {
+    const stage = Math.floor(G.phaseT / .62);
+    G.phaseT += dt;
+    updateLawnCamera(G.phaseT / (3 * .62));
+    const next = Math.floor(G.phaseT / .62);
+    if (next >= 3) { G.phase = 'play'; G.state = 'play'; }
+    else if (next !== stage) sfx(next === 1 ? 'set' : 'plantGo');
+    updateFX(dt);
+    return;
+  }
   if (G.phase === 'crumble' || G.phase === 'rise') {
     G.phaseT += dt;
     const ev = updateWorldTransition(dt);
     if (G.phase === 'crumble' && ev === 'crumbleDone') {
-      resetRun(G.toLevel, false);
+      resetRun(G.toLevel, false, false);
       setLevelLook(G.level, true);
       G.state = 'transition';
       G.phase = 'rise';
@@ -29,28 +42,32 @@ export function updateGame(dt: number) {
       HOOKS.banner(LEVELS[G.level]?.rise || 'DAWN', 3.0, true);
       sfx('rise');
     } else if (G.phase === 'rise' && ev === 'riseDone') {
-      G.phase = 'play';
-      G.state = 'play';
+      G.phase = 'ready';
+      G.phaseT = 0;
+      beginLawnCamera();
+      sfx('ready');
       G.waveNext = 8;
+      spawnRoofPots();
       if (LEVELS[G.level]?.graves ?? G.level >= 1) SIM.spawnGraves();
-      HOOKS.banner(LEVELS[G.level]?.title || 'THE LAWN', 2.2, false);
+      HOOKS.clearBanner();
     }
     updateFX(dt);
     return;
   }
 
   if (G.state === 'play') updateSim(SIM, dt);
+  else G.shake = Math.max(0, G.shake - dt * 1.4);
 
   const lampBase = LEVELS[G.level]?.lamp ?? 7;
   const doorBase = LEVELS[G.level]?.door ?? 5.5;
   if (WORLD.lamp) {
     WORLD.lamp.intensity = G.state === 'play'
-      ? lampBase * (0.94 + 0.06 * Math.sin(G.t * 17.3) * Math.sin(G.t * 3.1))
+      ? lampBase * (0.94 + 0.06 * Math.sin(G.t * 17.3) * Math.sin(G.t * 3.1)) * ATMOS.lampMul
       : Math.max(0.35, WORLD.lamp.intensity * 0.96);
   }
   if (WORLD.door) {
     WORLD.door.intensity = G.state === 'play'
-      ? doorBase * (0.92 + 0.08 * Math.sin(G.t * 11.7 + 1))
+      ? doorBase * (0.92 + 0.08 * Math.sin(G.t * 11.7 + 1)) * ATMOS.doorMul
       : Math.max(0.25, WORLD.door.intensity * 0.96);
   }
   if (WORLD.night && (WORLD as any).glowList) {

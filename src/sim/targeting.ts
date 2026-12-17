@@ -7,14 +7,18 @@ export function graveAt(state: GameState, row: number, col: number): Grave | nul
 }
 
 export function craterAt(state: GameState, row: number, col: number): Crater | null {
-  for (const c of state.craters) if (c.until > state.t && c.row === row && c.col === col) return c;
+  for (const c of state.craters) {
+    if (c.until <= state.t) continue;
+    const half = Math.floor((c.size ?? 1) / 2);
+    if (Math.abs(row - c.row) <= half && Math.abs(col - c.col) <= half) return c;
+  }
   return null;
 }
 
 export function anyZombieAhead(state: GameState, row: number, x: number, range?: number): boolean {
   const lim = range === undefined ? 1e9 : range;
   for (const z of state.zombies) {
-    if (!z.dead && !z.dying && !z.charmed && z.row === row && z.x > x + 0.2 && z.x < x + lim) return true;
+    if (!z.burrowing && !z.dead && !z.dying && !z.charmed && !z.submerged && z.row === row && z.x > x + 0.2 && z.x < x + lim) return true;
   }
   for (const gv of state.graves) {
     if (!gv.dead && gv.row === row && gv.x > x + 0.2 && gv.x < x + lim) return true;
@@ -27,7 +31,7 @@ export function firstTargetAhead(state: GameState, row: number, x: number, lim =
   let best: Zombie | Grave | null = null;
   let bx = 1e9;
   for (const z of state.zombies) {
-    if (z.dead || z.dying || z.charmed || z.row !== row) continue;
+    if (z.burrowing || z.dead || z.dying || z.charmed || z.row !== row) continue;
     if (z.x > x + 0.25 && z.x < x + lim && z.x < bx) { bx = z.x; best = z; }
   }
   if (best) return best;
@@ -42,7 +46,7 @@ export function bonkTarget(state: GameState, p: Plant, reach: number): Zombie | 
   let best: Zombie | Grave | null = null;
   let bd = reach;
   for (const z of state.zombies) {
-    if (z.dead || z.dying || z.charmed || z.row !== p.row) continue;
+    if (z.burrowing || z.dead || z.dying || z.charmed || z.submerged || z.row !== p.row) continue;
     const d = Math.abs(z.x - p.x);
     if (d < bd) { bd = d; best = z; }
   }
@@ -56,7 +60,7 @@ export function bonkTarget(state: GameState, p: Plant, reach: number): Zombie | 
 
 export function zombieInRowNear(state: GameState, p: Plant, rad: number): boolean {
   for (const z of state.zombies) {
-    if (z.dead || z.dying || z.charmed || z.row !== p.row) continue;
+    if (z.burrowing || z.dead || z.dying || z.charmed || z.submerged || z.row !== p.row) continue;
     if (Math.abs(z.x - p.x) < rad) return true;
   }
   return false;
@@ -64,7 +68,7 @@ export function zombieInRowNear(state: GameState, p: Plant, rad: number): boolea
 
 export function zombieInCell(state: GameState, row: number, x: number, width: number): boolean {
   for (const z of state.zombies) {
-    if (z.dead || z.dying || z.charmed || z.row !== row) continue;
+    if (z.burrowing || z.dead || z.dying || z.charmed || z.submerged || z.row !== row) continue;
     if (Math.abs(z.x - x) <= width) return true;
   }
   return false;
@@ -74,7 +78,7 @@ export function closestZombie(state: GameState, row: number, x: number, maxDist:
   let best: Zombie | null = null;
   let bd = maxDist;
   for (const z of state.zombies) {
-    if (z.dead || z.dying || z.charmed || z.row !== row) continue;
+    if (z.burrowing || z.dead || z.dying || z.charmed || z.submerged || z.row !== row) continue;
     const d = Math.abs(z.x - x);
     if (d < bd) { bd = d; best = z; }
   }

@@ -280,7 +280,7 @@ function buildMCModelParts(parts: any[], opts: any = {}) {
   // bottom: the contact with the stem / ground stays where it was authored.
   const headShift = new Array(parts.length).fill(0);
   parts.forEach((part, i) => {
-    if (part.t !== 'PLAYER_HEAD') return;
+    if (part.t !== 'PLAYER_HEAD' || part.centered) return;
     _q.set(part.q[0], part.q[1], part.q[2], part.q[3]);
     _m4.makeRotationFromQuaternion(_q);
     const e = _m4.elements, s = part.s;
@@ -326,6 +326,7 @@ function buildMCModelParts(parts: any[], opts: any = {}) {
     }
     const geo = mcBox(THREE, w, h, d, rects, color);
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'mcPart' + i;
     mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.position.set(part.p[0], py, part.p[2]);
     _q.set(part.q[0], part.q[1], part.q[2], part.q[3]);

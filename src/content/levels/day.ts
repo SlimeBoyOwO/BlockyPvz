@@ -17,7 +17,7 @@ const day: LevelDef = {
   door: 5.5,
   graves: false,
   intro(wave) {
-    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 5 ? 'torch' : wave === 6 ? 'football' : null;
+    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 5 ? 'torch' : null;
   },
   roster(wave, rng) {
     return zombieTypeForWave(wave, 0, rng);

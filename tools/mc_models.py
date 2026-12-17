@@ -126,7 +126,53 @@ def main():
                 head_keys[key] = len(head_order)
                 head_order.append((key, url))
 
+    # Inline harbor model, Dragon (peridot), custom head 128893.
+    dragon = '561c5c3b9bc7ef3fe7d1b425e0dc8c7e9b2aee22e2f86eaab2aab7dac9c0fa90'
+    if dragon not in head_keys:
+        head_keys[dragon] = len(head_order)
+        head_order.append((dragon, 'https://textures.minecraft.net/texture/' + dragon))
+
+    # Inline plantern lantern head (minecraft-heads custom head 129484).
+    plantern = '409bf63fa3f715c1e73a022c3316638d7293e716f8429227e94d74916b9480dc'
+    if plantern not in head_keys:
+        head_keys[plantern] = len(head_order)
+        head_order.append((plantern, 'https://textures.minecraft.net/texture/' + plantern))
+
     # Download and pack.
+    import gzip, colorsys
+    with gzip.open(os.path.join(ROOT, 'models', '闪电芦苇.bdengine'), 'rb') as f:
+        project = f.read()
+    start = project.index(b'scene.json') + len('scene.json')
+    size = int.from_bytes(project[start:start+4], 'little')
+    reed = json.loads(project[start+4:start+4+size])[0]['children']
+    reed_parts = [{'type': c['itemState']['name'].upper(), 'matrix': c['transforms']} for c in reed]
+    skins = {
+        'trunkHead': '5b4d1c0fe16a9d7f78b854183939c14ac758adcf530ca95038096631b07839d9',
+        'beanHead': '33982cb4a238e1189fdb1829433a7143cfa198a276c8a9c342217cfcb2e3d38',
+        'reedHead': '2b7eaef329dd934e67cf3d4813c9b89bffd794cfa5ef8b4e158f25bd5dd3e393',
+        'zombieHead': 'e16ee8182c02438ea5356a0b39ee89365c115207afb2fdc1a5fb13c8a2ddc68c',
+        'giantHead': 'cbee0bcec657ae9b7365e8fc787971ba8031e8b5a21650b3613fa1d993205116',
+    }
+    for key in skins.values():
+        if key not in head_keys:
+            head_keys[key] = len(head_order)
+            head_order.append((key, 'https://textures.minecraft.net/texture/' + key))
+    # Recolor separate atlas cells so the original fruit and its projectile stay green.
+    ice_heads = {}
+    for j in (7, 8):
+        ice_heads[j] = len(head_order)
+        head_order.append(head_order[j])
+    # Sea-shroom reuses the puff-shroom model with a green cap: duplicate its
+    # cap head cell and recolor that copy in the atlas.
+    sea_heads = {}
+    puff_heads = [p for p in models['小喷菇'].values() if p['Item'].get('type') == 'PLAYER_HEAD']
+    if puff_heads:
+        cap_part = max(puff_heads, key=lambda p: max(p['Transform']['Scale']))
+        cap_value = cap_part['Item']['meta']['skull-owner']['properties'][0]['value']
+        cap_key = json.loads(base64.b64decode(cap_value))['textures']['SKIN']['url'].rsplit('/', 1)[-1]
+        if cap_key in head_keys:
+            sea_heads[head_keys[cap_key]] = len(head_order)
+            head_order.append(head_order[head_keys[cap_key]])
     n = len(head_order)
     rows = (n + COLS - 1) // COLS
     stride_x, stride_y = CELL_W + PAD * 2, CELL_H + PAD * 2
@@ -140,6 +186,25 @@ def main():
             skin = im.convert('RGBA')
         cell = skin.crop((0, 0, CELL_W, CELL_H))
         cx, cy = (i % COLS) * stride_x, (i // COLS) * stride_y
+        if i in sea_heads.values():
+            for x in range(CELL_W):
+                for y in range(CELL_H):
+                    r, g, b, a = cell.getpixel((x, y))
+                    if not a:
+                        continue
+                    h, sat, v = colorsys.rgb_to_hsv(r/255, g/255, b/255)
+                    # Magenta puff cap -> sea-green cap; pale spots stay pale.
+                    rgb = colorsys.hsv_to_rgb(.31 - .05*v, min(1.0, sat * 1.02), min(1.0, v * 1.05 + .02))
+                    cell.putpixel((x, y), (*[round(c*255) for c in rgb], a))
+        elif i in ice_heads.values() or i == head_keys[skins['reedHead']]:
+            cyan = i == head_keys[skins['reedHead']]
+            for x in range(CELL_W):
+                for y in range(CELL_H):
+                    r, g, b, a = cell.getpixel((x, y))
+                    h, sat, v = colorsys.rgb_to_hsv(r/255, g/255, b/255)
+                    if a and v > .09 and (cyan or sat > .12):
+                        rgb = colorsys.hsv_to_rgb((.56 if cyan else .63) - .07*v, .93-.25*v, min(1, v*1.16+.06))
+                        cell.putpixel((x, y), (*[round(c*255) for c in rgb], a))
         extrude(cell, cx, cy, atlas)
         cells[i] = [cx + PAD, cy + PAD]
         # Opaque-pixel mask of the hat layer (cell-local 32x16, row-major,
@@ -191,6 +256,10 @@ def main():
         'strideX': stride_x,
         'strideY': stride_y,
         'cells': cells,
+        'reedParts': reed_parts, 'iceHeads': ice_heads, 'seaHeads': sea_heads,
+        'dragonHead': head_keys[dragon],
+        'planternHead': head_keys[plantern],
+        **{name: head_keys[key] for name, key in skins.items()},
         'hmasks': hmasks,
         'colors': {k: v for k, v in sorted(COLORS.items())},
         'models': out_models,

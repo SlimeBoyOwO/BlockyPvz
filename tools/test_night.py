@@ -41,7 +41,7 @@ with sync_playwright() as p:
     js("""() => {
       __pvz.newGame(1); __pvz.clearGraves(); __pvz.G.waveNext = 9999; __pvz.G.skyNext = 9999; __pvz.G.sun = 9999;
       __pvz.plantAt(0, 2, 'sunshroom'); window.__ss = __pvz.G.plants[0];
-      __pvz.tick(720, 1/30);
+      __pvz.tick(2100, 1/30);
     }""")
     print('sunshroom grown', js("[__ss.grown, __pvz.view.plant(__ss).growVis.visible, !__pvz.view.plant(__ss).visual.visible, __pvz.G.suns.length > 0]"))
 

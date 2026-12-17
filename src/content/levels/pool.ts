@@ -11,7 +11,7 @@ const pool: LevelDef = {
   title: 'THE BACKYARD POOL',
   win: 'POOL DEFENDED',
   rise: 'THE POOL FILLS',
-  next: 'DAY',
+  next: 'HARBOR',
   theme: 'pool',
   page: 3,
   startSun: 150,
@@ -21,7 +21,7 @@ const pool: LevelDef = {
   graves: false,
   waterRows: POOL_WATER_ROWS,
   intro(wave) {
-    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 6 ? 'football' : null;
+    return wave === 2 ? 'cone' : wave === 3 ? 'bucket' : wave === 4 ? 'pole' : wave === 5 ? 'diver' : wave === 6 ? 'football' : wave === 7 ? 'dolphin' : wave === 8 ? 'paper' : wave === 9 ? 'icecar' : wave >= 13 ? 'giant' : wave >= 11 ? 'brickhelm' : null;
   },
   roster(wave, rng) {
     return zombieTypeForWave(wave, 3, rng);

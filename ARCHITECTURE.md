@@ -89,7 +89,7 @@ interface SimContext {
 - `content/zombies/index.ts` exports `ZOMBIE_TYPES` (id → definition).
 - `content/levels/index.ts` exports `LEVELS` (day, night, Egypt, pool), each with a roster function and wave intro.
 
-A level may mark lanes as open water (`waterRows`). Only a lily pad can be planted directly on those rows. `Plant.pad` and `Plant.rider` link a plant to the pad beneath it; `grid` keeps the pad as the cell's base, so digging up the rider leaves the pad behind and zombies skip a pad while something is planted on it.
+A level may mark lanes as open water (`waterRows`). Only a lily pad can be planted directly on those rows. `Plant.pad` and `Plant.rider` link a plant to the pad beneath it; `grid` keeps the pad as the cell's base, so digging up the rider leaves the pad behind and zombies skip a pad while something is planted on it. The view gives any zombie standing in a water row a swim ring; this is purely visual and does not change movement.
 
 A `PlantDef` carries both tuning and a behaviour:
 
@@ -106,6 +106,8 @@ Shared behaviour factories live in `content/plants/behaviors.ts`:
 | Factory | Used by |
 | --- | --- |
 | `shooter()` | peashooter, repeater, snow pea, gatling, puff, scaredy |
+| `threepeater()` | three-peater (one pea per lane) |
+| `squash()` | squash (leap and flatten) |
 | `producer()` | sunflower, sun-shroom |
 | `lobber()` | cabbage, kernel, melon |
 | `bonk()` | Bonk Choy |

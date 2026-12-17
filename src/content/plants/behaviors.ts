@@ -1,9 +1,11 @@
-import type { PlantBehavior, Plant, SimContext } from '../../core/types';
+import type { PlantBehavior, Plant, SimContext, Zombie } from '../../core/types';
 import { COL } from '../../core/palette';
 import { TAU, clamp, easeOut } from '../../core/math';
 import { rr } from '../../core/rng';
-import { LAWN } from '../../core/config';
+import { LAWN, cellCol } from '../../core/config';
+import { isOpenSea } from '../levels';
 import { zombieInCell } from '../../sim/targeting';
+import { plantSurfaceY, roofHeightAt } from '../../core/roof';
 
 const anyAhead = (ctx: SimContext, p: Plant, range = 1e9) => ctx.anyZombieAhead(p.row, p.x, range);
 
@@ -21,6 +23,24 @@ export function shooter(): PlantBehavior {
   return {
     update(ctx, p, dt) {
       p.fire -= dt;
+      if (p.kind === 'sniper') {
+        if (p.aim && p.aim > 0) {
+          p.aim -= dt;
+          if (p.aim > 0) return;
+          p.aim = 0;
+          p.recoil = 1;
+          ctx.firePea(p, 0, false, false);
+          ctx.sfx('sniper');
+          shooterFx(ctx, p, false, false);
+          return;
+        }
+        if (p.fire <= 0 && anyAhead(ctx, p, p.def.range)) {
+          p.fire = p.def.rate! * rr(0.92, 1.08);
+          p.aimDur = 0.35;
+          p.aim = p.aimDur;
+        }
+        return;
+      }
       if (p.burst > 0) {
         p.burstT -= dt;
         if (p.burstT <= 0) {
@@ -48,6 +68,71 @@ export function shooter(): PlantBehavior {
   };
 }
 
+/** Fires one pea into its own lane and the two beside it. */
+export function threepeater(): PlantBehavior {
+  return {
+    update(ctx, p, dt) {
+      p.fire -= dt;
+      if (p.fire > 0) return;
+      const rows = [p.row - 1, p.row, p.row + 1].filter(r => r >= 0 && r < LAWN.rows);
+      if (!rows.some(r => ctx.anyZombieAhead(r, p.x, p.def.range))) return;
+      p.fire = p.def.rate! * rr(0.94, 1.06);
+      p.recoil = 1;
+      for (const r of rows) {
+        const q = ctx.firePea(p, 0, false, false, r);
+        if (!q) continue;
+        const side = r - p.row;
+        ctx.fx.part(q.x, q.y, p.z + side * .7, 1.6, .12, side * 5,
+          COL.pea[0], COL.pea[1], COL.pea[2], .075, .18, { glow: true, grav: 1 });
+      }
+      ctx.sfx('shoot');
+    },
+  };
+}
+
+/** Waits for a zombie to come close, then leaps and flattens it. */
+export function squash(widthCells: number): PlantBehavior {
+  return {
+    update(ctx, p, dt) {
+      if (p.rise > 0) {
+        p.rise = Math.min(1, p.rise + dt * 3.2);
+        if (p.rise >= 1) {
+          const cx = p.x + (p.squashOffset ?? .55);
+          for (const z of ctx.state.zombies) {
+            if (z.burrowing || z.dead || z.dying || z.submerged || z.charmed || z.row !== p.row) continue;
+            if (Math.abs(z.x - cx) > widthCells * LAWN.cell / 2) continue;
+            ctx.hitZombie(z, p.def.dmg!, true);
+            ctx.fx.burst(z.x, 0.3, z.z, 8, COL.earth, 2.2, 0.1, 0.6, { grav: 7 });
+          }
+          ctx.fx.burst(cx, 0.2, p.z, 22, COL.earthD, 3.4, 0.15, 0.8, { grav: 7 });
+          ctx.fx.shake(0.3);
+          ctx.sfx('punch');
+          ctx.killPlant(p);
+        }
+        return;
+      }
+      if (p.biteT > 0) {
+        p.biteT -= dt;
+        if (p.biteT <= 0) p.rise = 0.001;
+        return;
+      }
+      let best: Zombie | null = null, bd = 1e9;
+      for (const z of ctx.state.zombies) {
+        if (z.burrowing || z.dead || z.dying || z.submerged || z.charmed || z.row !== p.row) continue;
+        const d = z.x - p.x;
+        if (Math.abs(d) <= LAWN.cell * 1.5 && Math.abs(d) < bd) { bd = Math.abs(d); best = z; }
+      }
+      if (best) {
+        p.biteT = 0.22;
+        p.punchDir = best.x < p.x ? -1 : 1;
+        p.squashOffset = p.punchDir * clamp(bd, .55, LAWN.cell);
+        p.pulse = 1;
+        ctx.sfx('select');
+      }
+    },
+  };
+}
+
 export function producer(): PlantBehavior {
   return {
     update(ctx, p, dt) {
@@ -65,7 +150,8 @@ export function producer(): PlantBehavior {
         p.prod = p.def.rate! * rr(0.88, 1.12);
         p.pulse = 1;
         const val = (p.grown && p.def.val2) || p.def.val || 25;
-        ctx.spawnSun(p.x + rr(-0.08, 0.08), p.baseY + 0.3, p.z + rr(-0.08, 0.08), false, val);
+        const sy = plantSurfaceY(ctx.state.level, p.col, p.pad?.kind);
+        ctx.spawnSun(p.x + rr(-0.08, 0.08), sy + p.baseY + 0.3, p.z + rr(-0.08, 0.08), false, val);
         ctx.sfx('bloom');
       }
     },
@@ -121,9 +207,9 @@ export function fume(): PlantBehavior {
       p.fire = p.def.rate! * rr(0.92, 1.08);
       p.recoil = 1;
       for (const z of ctx.state.zombies) {
-        if (z.dead || z.dying || z.charmed || z.row !== p.row) continue;
+        if (z.burrowing || z.dead || z.dying || z.submerged || z.charmed || z.row !== p.row) continue;
         if (z.x > p.x - 0.15 && z.x < p.x + p.def.range!) {
-          ctx.hitZombie(z, p.def.dmg!, true, { bypassDoor: true });
+          ctx.hitZombie(z, p.def.dmg!, true, { both: true });
           ctx.fx.burst(z.x, 0.9, z.z, 3, COL.fume, 1.1, 0.06, 0.4, { glow: true, grav: 1.5 });
         }
       }
@@ -189,9 +275,9 @@ export function lure(): PlantBehavior {
           rr(0.05, 0.09), rr(0.5, 0.85), { glow: true, grav: -0.7 });
       }
       for (const z of ctx.state.zombies) {
-        if (z.dead || z.dying || z.charmed || z.lure || z.row === p.row) continue;
+        if (z.burrowing || z.dead || z.dying || z.charmed || z.def.lane || z.lure || z.row === p.row) continue;
         if (Math.abs(z.row - p.row) !== 1) continue;
-        if (Math.abs(z.x - p.x) > p.def.lure!) continue;
+        if (Math.abs(z.x - p.x) > p.def.lure! || isOpenSea(ctx.state.level, p.row, cellCol(z.x))) continue;
         z.lure = p;
         ctx.fx.burst(z.x, 0.35, z.z, 4, COL.charm, 1.2, 0.06, 0.4, { glow: true, grav: -1 });
       }
@@ -205,18 +291,25 @@ export function icebomb(): PlantBehavior {
       p.fuse -= dt;
       if (p.fuse > 0) return;
       for (const z of ctx.state.zombies) {
-        if (z.dead || z.dying || z.charmed) continue;
-        z.freeze = Math.max(z.freeze || 0, p.def.freeze!);
+        // Ice-shroom's cold reaches submerged divers as well (without surfacing them).
+        if (z.burrowing || z.dead || z.dying || z.charmed) continue;
+        // Each zombie freezes solid for a random 5-10s; the rest of its 10s
+        // chill is a slow instead of a full freeze.
+        const roll = ctx.rng.range(5, 10);
+        const dur = Math.max(z.freeze || 0, roll);
+        z.freeze = dur;
         z.slow = 0;
+        z.thawSlow = Math.max(z.thawSlow || 0, Math.max(0, p.def.freeze! - dur));
         ctx.extinguishTorch(z);
-        ctx.fx.burst(z.x, 1.05, z.z, 6, COL.ice, 1.9, 0.08, 0.55, { glow: true, grav: 1 });
+        ctx.fx.burst(z.x, roofHeightAt(ctx.state.level, z.x) + 1.05, z.z, 6, COL.ice, 1.9, 0.08, 0.55, { glow: true, grav: 1 });
       }
+      const iy = plantSurfaceY(ctx.state.level, p.col, p.pad?.kind);
       for (let i = 0; i < 44; i++) {
         const a = (i / 44) * TAU, sp = rr(1.8, 4.4);
-        ctx.fx.part(p.x, 0.55, p.z, Math.cos(a) * sp, rr(0.2, 1.4), Math.sin(a) * sp,
+        ctx.fx.part(p.x, iy + 0.55, p.z, Math.cos(a) * sp, rr(0.2, 1.4), Math.sin(a) * sp,
           COL.ice[0], COL.ice[1], COL.ice[2], rr(0.08, 0.16), rr(0.55, 1.0), { glow: true, grav: 1.2 });
       }
-      ctx.fx.burst(p.x, 0.65, p.z, 38, COL.ice, 4.2, 0.13, 0.9, { glow: true, grav: 1 });
+      ctx.fx.burst(p.x, iy + 0.65, p.z, 38, COL.ice, 4.2, 0.13, 0.9, { glow: true, grav: 1 });
       ctx.fx.shake(0.35);
       ctx.sfx('icebomb');
       ctx.killPlant(p);
@@ -231,8 +324,8 @@ export function bomb(): PlantBehavior {
       if (p.fuse > 0) return;
       ctx.blastAt(p.x, p.z, p.def.radius!, p.def.dmg!, COL.cherry, COL.sunHot);
       if (p.def.crater) {
-        ctx.makeCrater(p.row, p.col, p.def.crater);
-        ctx.fx.burst(p.x, 0.3, p.z, 34, COL.earthD, 4.6, 0.16, 1.1, { grav: 6 });
+        ctx.makeCrater(p.row, p.col, p.def.crater, p.def.craterSize);
+        ctx.fx.burst(p.x, roofHeightAt(ctx.state.level, p.x) + 0.3, p.z, 34, COL.earthD, 4.6, 0.16, 1.1, { grav: 6 });
         ctx.fx.shake(1.15);
       }
       ctx.killPlant(p);
@@ -257,7 +350,7 @@ export function mine(): PlantBehavior {
       }
       if (!p.armed) return;
       for (const z of ctx.state.zombies) {
-        if (z.dead || z.dying || z.charmed || z.row !== p.row) continue;
+        if (z.burrowing || z.dead || z.dying || z.submerged || z.charmed || z.row !== p.row) continue;
         if (z.x > p.x - 0.88 && z.x < p.x + 1.49) {
           ctx.blastAt(p.x, p.z, p.def.radius!, p.def.dmg!, COL.cherry, COL.sunHot);
           ctx.killPlant(p);
@@ -309,7 +402,7 @@ export function chomp(): PlantBehavior {
         return;
       }
       for (const z of ctx.state.zombies) {
-        if (z.dead || z.dying || z.charmed || z.row !== p.row) continue;
+        if (z.burrowing || z.dead || z.dying || z.submerged || z.charmed || z.row !== p.row) continue;
         const d = z.x - p.x;
         if (d > 0.1 && d < p.def.reach!) {
           p.prey = z;

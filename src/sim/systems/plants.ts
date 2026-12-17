@@ -1,10 +1,11 @@
 import type { SimContext, Plant } from '../../core/types';
 import { cellX, cellZ } from '../../core/config';
+import { plantSurfaceY } from '../../core/roof';
 import { COL } from '../../core/palette';
 import { nextId } from '../state';
 import { PLANT } from '../../content/plants';
 
-export function createPlant(ctx: SimContext, kind: string, row: number, col: number): Plant {
+export function createPlant(ctx: SimContext, kind: string, row: number, col: number, quiet = false): Plant {
   const def = PLANT[kind];
   const p: Plant = {
     id: nextId(),
@@ -39,8 +40,10 @@ export function createPlant(ctx: SimContext, kind: string, row: number, col: num
   ctx.state.grid[row][col] = p;
   ctx.state.plants.push(p);
   p.def.behavior.init?.(ctx, p);
-  ctx.fx.burst(p.x, 0.1, p.z, 7, COL.earth, 1.4, 0.07, 0.5, { grav: 6 });
-  ctx.sfx('plant');
+  if (!quiet) {
+    ctx.fx.burst(p.x, plantSurfaceY(ctx.state.level, col) + 0.1, p.z, 7, COL.earth, 1.4, 0.07, 0.5, { grav: 6 });
+    ctx.sfx('plant');
+  }
   ctx.emit({ type: 'plant:planted', plantId: p.id });
   return p;
 }

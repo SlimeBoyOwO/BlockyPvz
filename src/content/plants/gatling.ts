@@ -7,7 +7,7 @@ const def: PlantDef = {
   cost: 450,
   cd: 7.5,
   hp: 300,
-  page: 2,
+  page: 3,
   model: 'gatling',
   kind: 'shoot',
   rate: 1.45,
