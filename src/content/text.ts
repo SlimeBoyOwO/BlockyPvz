@@ -266,9 +266,18 @@ export function specialTitle(id: string, fallback = ''): string {
   return fallback;
 }
 
+// Internal ids stay easy/normal/hard/lunatic; only the displayed names shifted.
+const DIFFICULTY_NAMES: Record<string, { zh: string; en: string }> = {
+  easy: { zh: '普通', en: 'NORMAL' },
+  normal: { zh: '进阶', en: 'ADVANCED' },
+  hard: { zh: '困难', en: 'HARD' },
+  lunatic: { zh: '疯狂', en: 'LUNATIC' },
+};
+
 export function difficultyText(d: string): string {
-  if (isZh()) return ({ easy: '简单', normal: '普通', hard: '困难', lunatic: '疯狂' } as Record<string, string>)[d] || d;
-  return String(d).toUpperCase();
+  const name = DIFFICULTY_NAMES[d];
+  if (name) return isZh() ? name.zh : name.en;
+  return isZh() ? d : String(d).toUpperCase();
 }
 
 // ---------------------------------------------------------------- menu cards
@@ -467,6 +476,9 @@ const EN = {
   pauseHint: 'ESC / P RESUME · PLANT WHILE PAUSED',
   pauseTip: 'PAUSE · ESC / P',
   resumeTip: 'RESUME · ESC / P',
+  fullscreen: 'FULLSCREEN',
+  exitFullscreen: 'EXIT FULLSCREEN',
+  fullscreenUnavail: 'FULLSCREEN UNAVAILABLE',
   soundOffHud: 'SOUND OFF',
   tipCard: '{name} · {cost} SUN',
   goNextLevel: 'GO TO THE {name} LEVEL',
@@ -587,6 +599,9 @@ const ZH: Record<StrKey, string> = {
   pauseHint: 'ESC / P 继续 · 暂停时也能种植',
   pauseTip: '暂停 · ESC / P',
   resumeTip: '继续 · ESC / P',
+  fullscreen: '全屏',
+  exitFullscreen: '退出全屏',
+  fullscreenUnavail: '当前环境不支持全屏',
   soundOffHud: '静音',
   tipCard: '{name} · {cost} 阳光',
   goNextLevel: '前往下一关：{name}',

@@ -33,6 +33,7 @@ import { HOOKS } from './hooks';
 import { menuState, hideMenu, showMenu, startLevel, openAlmanac, closeAlmanac } from './menu-state';
 import { specialTitle } from '../content/text';
 import { getLang, setLang, toggleLang } from '../core/i18n';
+import { autoFullscreenForMobile } from '../platform/fullscreen';
 
 let started = false;
 
@@ -94,6 +95,7 @@ export function boot() {
   } else {
     G.paused = false;
     camReset();
+    autoFullscreenForMobile();
   }
 
   window.addEventListener('resize', resizeRenderer);

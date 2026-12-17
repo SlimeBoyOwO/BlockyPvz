@@ -17,6 +17,7 @@ import { R } from '../render/state';
 import { CAM, camPan, camZoomAt, camZoomBy, camOrbit, camReset } from '../render/camera';
 import { PLANT_ICON } from '../render/icons';
 import { AU, audioInit, sfx } from '../platform/audio';
+import { isFullscreen, fullscreenSupported, toggleFullscreen, cancelAutoFullscreen } from '../platform/fullscreen';
 import { selectSeed, toggleShovel, newGame, startLevelTransition, tryPlant, shovelAt, collectSunAt } from '../app/actions';
 import { pickCell, setHoverCell } from './highlight';
 import { HOOKS } from '../app/hooks';
@@ -267,7 +268,7 @@ export const UI = (() => {
       w: n * cw + (n - 1) * cg + 6 * s,
       h: ch + 12 * s,
     };
-    const ids = ['pause', 'in', 'out', 'reset', 'orbit', 'wave', 'sun', 'cd', 'music', 'lang'];
+    const ids = ['pause', 'full', 'in', 'out', 'reset', 'orbit', 'wave', 'sun', 'cd', 'music', 'lang'];
     const bw = 13 * s, bh = 13 * s, gap = 3 * s;
     const btnsW = ids.length * bw + (ids.length - 1) * gap;
     const waveX = R.dw - 8 * s - ww;
@@ -810,6 +811,12 @@ export const UI = (() => {
         clearHover();
         sfx('ui'); return;
       }
+      if (b.id === 'full') {
+        if (!fullscreenSupported()) { deny(); return; }
+        if (isFullscreen()) cancelAutoFullscreen();
+        toggleFullscreen();
+        sfx('ui'); return;
+      }
       if (b.id === 'in') camZoomBy(1.24);
       else if (b.id === 'out') camZoomBy(1 / 1.24);
       else if (b.id === 'lang') { toggleLang(); layout(); }
@@ -1102,6 +1109,7 @@ export const UI = (() => {
         const label = sandboxLocked ? t('sandboxOnly')
           : zoomLocked ? t('zoomLocked')
           : id === 'pause' ? (G.paused ? t('resumeTip') : t('pauseTip'))
+          : id === 'full' ? (fullscreenSupported() ? (isFullscreen() ? t('exitFullscreen') : t('fullscreen')) : t('fullscreenUnavail'))
           : id === 'music' ? (U.musicOn ? t('musicOn') : t('musicOff'))
           : id === 'sun' ? (G.savedSun === undefined ? t('sunOff') : t('sunOn'))
           : id === 'cd' ? (G.noCool ? t('cdOn') : t('cdOff'))
@@ -1241,12 +1249,13 @@ export const UI = (() => {
 
     if (U.viewBtns) for (let i = 0; i < U.viewBtns.length; i++) {
       const b = U.viewBtns[i], hov = U.hoverView === i;
-      const locked = ((b.id === 'wave' || b.id === 'sun' || b.id === 'cd') && !G.sandbox) || ((b.id === 'in' || b.id === 'out') && !CAM.orbitOn);
+      const locked = ((b.id === 'wave' || b.id === 'sun' || b.id === 'cd') && !G.sandbox) || ((b.id === 'in' || b.id === 'out') && !CAM.orbitOn) || (b.id === 'full' && !fullscreenSupported());
       const hovOn = hov && !locked;
       const on = b.id === 'music' ? U.musicOn
         : b.id === 'sun' ? G.savedSun !== undefined
         : b.id === 'cd' ? !!G.noCool
         : b.id === 'orbit' ? CAM.orbitOn
+        : b.id === 'full' ? isFullscreen()
         : b.id === 'pause' && G.paused;
       plate(b.x, b.y, b.w, b.h, { bg: COLR.bg, bd: on ? COLR.bdHi : (hovOn ? COLR.bdHi : COLR.bd), hi: on ? COLR.amber : null, alpha: locked ? .38 : 1 });
       c.save();
@@ -1282,6 +1291,30 @@ export const UI = (() => {
           c.fillRect(4, 3, 2.6, 7);
           c.fillRect(7.6, 3, 2.6, 7);
         }
+        c.restore();
+      } else if (b.id === 'full') {
+        c.save();
+        c.translate(b.x, b.y);
+        c.scale(s, s);
+        c.fillStyle = on ? '#ffd97a' : (hovOn ? '#ffd97a' : COLR.dim);
+        const m = on ? 3.2 : 2.1, arm = 3.6, th = 1.5, far = 13 - m;
+        // Four corner brackets; inset slightly while the screen is fullscreen.
+        c.fillRect(m, m, arm, th); c.fillRect(m, m, th, arm);
+        c.fillRect(far - arm, m, arm, th); c.fillRect(far - th, m, th, arm);
+        c.fillRect(m, far - th, arm, th); c.fillRect(m, far - arm, th, arm);
+        c.fillRect(far - arm, far - th, arm, th); c.fillRect(far - th, far - arm, th, arm);
+        c.restore();
+      } else if (b.id === 'reset') {
+        c.save();
+        c.translate(b.x, b.y);
+        c.scale(s, s);
+        c.strokeStyle = c.fillStyle = hovOn ? '#ffd97a' : COLR.dim;
+        c.lineWidth = 1.7;
+        c.beginPath();
+        c.arc(6.5, 6.8, 3.5, -Math.PI * 0.65, Math.PI * 1.05);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(2.5, 4.3); c.lineTo(5.3, 2.2); c.lineTo(5.5, 5.5); c.closePath(); c.fill();
         c.restore();
       }
       else if (b.id === 'lang') {

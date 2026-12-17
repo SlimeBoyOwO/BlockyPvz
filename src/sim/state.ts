@@ -31,7 +31,7 @@ export function makeState(): GameState {
     waveNext: 20,
     skyNext: 5,
     shake: 0,
-    difficulty: 'normal', waveBudget: 0,
+    difficulty: 'easy', waveBudget: 0,
     waveTotal: 0,
     waveKilled: 0,
     level: 0,

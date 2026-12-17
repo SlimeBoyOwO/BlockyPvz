@@ -7,6 +7,7 @@ import { G } from '../sim/state';
 import { resetRun } from './actions';
 import { worldRise } from '../render/world';
 import { audioInit, sfx } from '../platform/audio';
+import { autoFullscreenForMobile } from '../platform/fullscreen';
 
 const last = (() => {
   try { return +localStorage.getItem('lawnwatch.lastLevel')! || 0; } catch { return 0; }
@@ -49,6 +50,7 @@ export function hideMenu() {
   menuState.almanac = false;
   G.paused = false;
   hud();
+  autoFullscreenForMobile();
 }
 
 export function openAlmanac() {

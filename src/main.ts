@@ -3,6 +3,7 @@ import App from './ui/menu/App.vue';
 import { boot } from './app/boot';
 import { lang } from './core/i18n';
 import { t } from './content/text';
+import { isMobileDevice } from './platform/fullscreen';
 import './style.css';
 
 // Phones held upright cannot fit the lawn; ask for landscape before the menu
@@ -37,11 +38,9 @@ function mountRotateHint() {
   const sub = el.querySelector('#rotate-sub') as HTMLElement;
   const coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
   const portrait = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
-  const phoneUA = /Android|iPhone|iPad|iPod|Mobile/i;
   const update = () => {
-    const touch = !!coarse?.matches || ((navigator.maxTouchPoints || 0) > 0 && phoneUA.test(navigator.userAgent));
     const upright = portrait ? portrait.matches : window.innerHeight > window.innerWidth;
-    const show = touch && upright;
+    const show = isMobileDevice() && upright;
     el.classList.toggle('show', show);
     el.setAttribute('aria-hidden', show ? 'false' : 'true');
     title.textContent = t('rotateTitle');
