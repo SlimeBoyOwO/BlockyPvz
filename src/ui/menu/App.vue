@@ -11,6 +11,7 @@ import { t, tf, levelNameText, levelTitle, menuCard, difficultyText } from '../.
 import GlassSplit from '../components/GlassSplit.vue';
 import GlassRow from '../components/GlassRow.vue';
 import Almanac from './Almanac.vue';
+import LogoBlocky from './LogoBlocky.vue';
 import '../glass.css';
 
 interface Card {
@@ -70,11 +71,6 @@ const cards = computed<Card[]>(() =>
 );
 
 const ICONS = {
-  sprout: [
-    'M12 21v-6.4',
-    'M12 14.6c0-3.9 2.9-6.3 6.9-6.3 0 3.9-2.9 6.3-6.9 6.3Z',
-    'M12 14.6c0-2.9-2.4-5-5.7-5 0 2.9 2.4 5 5.7 5Z',
-  ],
   volume: [
     'M4 9.3v5.4h3.4L13 19V5L7.4 9.3H4Z',
     'M16.2 8.6a4.8 4.8 0 0 1 0 6.8',
@@ -181,12 +177,7 @@ refreshMenu();
 
         <template #index>
           <h2 class="lw-side-title">
-            <span class="lw-logo" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path v-for="d in ICONS.sprout" :key="d" :d="d" />
-              </svg>
-            </span>
-            <span class="lw-wordmark">LAWN<span>WATCH</span></span>
+            <LogoBlocky class="lw-brand" />
           </h2>
           <p class="lw-kicker">{{ t('kicker') }}</p>
 
@@ -338,45 +329,23 @@ refreshMenu();
 /* ── Index pane ───────────────────────────────────────────── */
 
 .lw-side-title {
-  display: flex;
-  align-items: center;
-  gap: 11px;
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
   line-height: 1;
 }
 
-.lw-logo {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--stage-on-accent);
-  background: var(--stage-accent);
-}
-
-.lw-logo svg {
-  width: 18px;
-  height: 18px;
-}
-
-.lw-wordmark span {
-  color: var(--stage-accent);
+.lw-brand {
+  margin-left: -3px;
 }
 
 .lw-kicker {
-  margin: 7px 0 0 43px;
+  margin: 9px 0 0 2px;
   color: var(--muted);
   font-size: 8px;
   letter-spacing: 0.16em;
 }
 
 .lw-nav {
-  margin-top: 26px;
+  margin-top: 20px;
 }
 
 .lw-nav .stage-caption {
