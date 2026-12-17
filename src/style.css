@@ -56,3 +56,61 @@ body {
   font-size: 18px;
   letter-spacing: 0.32em;
 }
+
+#rotate-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #f2ead6;
+  background: radial-gradient(70% 60% at 50% 40%, #10251b 0%, #07120f 78%);
+  touch-action: none;
+  user-select: none;
+}
+
+#rotate-hint.show {
+  display: grid;
+}
+
+.rotate-hint-card {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.rotate-hint-icon {
+  width: 88px;
+  height: 88px;
+  color: #e8b04a;
+  animation: rotate-hint-turn 2.4s ease-in-out infinite;
+}
+
+#rotate-hint b {
+  color: #ffd97a;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+}
+
+#rotate-hint span {
+  color: #a9ac91;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+}
+
+@keyframes rotate-hint-turn {
+  0%, 18% { transform: rotate(0deg); }
+  58%, 82% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotate-hint-icon {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}

@@ -122,6 +122,8 @@ export function camPan(dx: number, dy: number) {
 }
 
 export function camZoomAt(f: number, px: number, py: number) {
+  // Zoom stays locked until the look/orbit button has been switched on.
+  if (!CAM.orbitOn) return;
   const z0 = CAM.zoom,
     z1 = clamp(z0 * f, CAM.minZoom, CAM.maxZoom);
   if (Math.abs(z1 - z0) < 1e-5) return;

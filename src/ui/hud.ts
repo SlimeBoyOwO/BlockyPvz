@@ -267,7 +267,7 @@ export const UI = (() => {
       w: n * cw + (n - 1) * cg + 6 * s,
       h: ch + 12 * s,
     };
-    const ids = ['in', 'out', 'reset', 'orbit', 'wave', 'sun', 'cd', 'music', 'lang'];
+    const ids = ['pause', 'in', 'out', 'reset', 'orbit', 'wave', 'sun', 'cd', 'music', 'lang'];
     const bw = 13 * s, bh = 13 * s, gap = 3 * s;
     const btnsW = ids.length * bw + (ids.length - 1) * gap;
     const waveX = R.dw - 8 * s - ww;
@@ -799,6 +799,14 @@ export const UI = (() => {
     if (U.viewBtns) for (const b of U.viewBtns) if (inRect(b, x, y)) {
       const sandboxOnly = b.id === 'wave' || b.id === 'sun' || b.id === 'cd';
       if (sandboxOnly && !G.sandbox) { deny(); return; }
+      if ((b.id === 'in' || b.id === 'out') && !CAM.orbitOn) { deny(); return; }
+      if (b.id === 'pause') {
+        if (G.state !== 'play') return;
+        G.paused = !G.paused;
+        U.pageMenu = false;
+        clearHover();
+        sfx('ui'); return;
+      }
       if (b.id === 'in') camZoomBy(1.24);
       else if (b.id === 'out') camZoomBy(1 / 1.24);
       else if (b.id === 'lang') { toggleLang(); layout(); }
@@ -1086,8 +1094,11 @@ export const UI = (() => {
         text(label, W / 2, by + 3 * s, COLR.tx, { align: 'center' });
       } else if (U.hoverView >= 0) {
         const id = U.viewBtns[U.hoverView].id;
-        const locked = (id === 'wave' || id === 'sun' || id === 'cd') && !G.sandbox;
-        const label = locked ? t('sandboxOnly')
+        const sandboxLocked = (id === 'wave' || id === 'sun' || id === 'cd') && !G.sandbox;
+        const zoomLocked = (id === 'in' || id === 'out') && !CAM.orbitOn;
+        const label = sandboxLocked ? t('sandboxOnly')
+          : zoomLocked ? t('zoomLocked')
+          : id === 'pause' ? (G.paused ? t('resumeTip') : t('pauseTip'))
           : id === 'music' ? (U.musicOn ? t('musicOn') : t('musicOff'))
           : id === 'sun' ? (G.savedSun === undefined ? t('sunOff') : t('sunOn'))
           : id === 'cd' ? (G.noCool ? t('cdOn') : t('cdOff'))
@@ -1242,12 +1253,13 @@ export const UI = (() => {
 
     if (U.viewBtns) for (let i = 0; i < U.viewBtns.length; i++) {
       const b = U.viewBtns[i], hov = U.hoverView === i;
-      const locked = (b.id === 'wave' || b.id === 'sun' || b.id === 'cd') && !G.sandbox;
+      const locked = ((b.id === 'wave' || b.id === 'sun' || b.id === 'cd') && !G.sandbox) || ((b.id === 'in' || b.id === 'out') && !CAM.orbitOn);
       const hovOn = hov && !locked;
       const on = b.id === 'music' ? U.musicOn
         : b.id === 'sun' ? G.savedSun !== undefined
         : b.id === 'cd' ? !!G.noCool
-        : b.id === 'orbit' && CAM.orbitOn;
+        : b.id === 'orbit' ? CAM.orbitOn
+        : b.id === 'pause' && G.paused;
       plate(b.x, b.y, b.w, b.h, { bg: COLR.bg, bd: on ? COLR.bdHi : (hovOn ? COLR.bdHi : COLR.bd), hi: on ? COLR.amber : null, alpha: locked ? .38 : 1 });
       c.save();
       if (locked) c.globalAlpha = .38;
@@ -1271,6 +1283,19 @@ export const UI = (() => {
         }
         c.restore();
       } else if (b.id === 'orbit') orbitIcon(b.x + b.w / 2, b.y + b.h / 2, s, CAM.orbitOn);
+      else if (b.id === 'pause') {
+        c.save();
+        c.translate(b.x, b.y);
+        c.scale(s, s);
+        c.fillStyle = on || hovOn ? '#ffd97a' : COLR.dim;
+        if (G.paused) {
+          c.beginPath(); c.moveTo(4.4, 3.2); c.lineTo(10.4, 6.5); c.lineTo(4.4, 9.8); c.closePath(); c.fill();
+        } else {
+          c.fillRect(4, 3, 2.6, 7);
+          c.fillRect(7.6, 3, 2.6, 7);
+        }
+        c.restore();
+      }
       else if (b.id === 'lang') {
         text(isZh() ? '中' : 'EN', b.x + Math.round(b.w / 2), b.y + Math.round(b.h / 2 - 3.5 * s), hovOn ? '#ffd97a' : COLR.dim, { align: 'center', shadow: '#100e08' });
       } else {
