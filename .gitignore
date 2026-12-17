@@ -7,3 +7,7 @@ tools/.cache/
 
 # 忽略一下 bdengine 建模文件
 models/
+
+# 构建产物（由 npm run build 生成，本地 file:// 打开用）
+/index.html
+/_site/
