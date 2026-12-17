@@ -19,7 +19,12 @@ export const menuState = reactive({
   level: HASH.egypt ? 2 : HASH.night ? 1 : HASH.poolnight ? 6 : HASH.pool ? 3 : HASH.harbor ? 4 : HASH.west ? 5 : HASH.roof ? 7 : HASH.music ? 8 : last,
   best: LEVELS.map(level => loadBest(level.id)),
   muted: AU.muted,
+  sandbox: !!HASH.sandbox,
 });
+
+export function toggleSandbox() {
+  menuState.sandbox = !menuState.sandbox;
+}
 
 export function refreshMenu() {
   menuState.best = LEVELS.map(level => loadBest(level.id));
@@ -61,6 +66,8 @@ export function startLevel(level: number) {
   G.difficulty = menuState.difficulty;
   audioInit();
   resetRun(level, false, false);
+  G.sandbox = !!menuState.sandbox;
+  G.noCool = false;
   G.paused = false;
   G.state = 'transition';
   G.phase = 'rise';

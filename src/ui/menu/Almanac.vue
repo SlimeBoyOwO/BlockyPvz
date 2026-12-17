@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { PLANT, PLANT_PAGES } from '../../content/plants';
 import { ZOMBIE_TYPES } from '../../content/zombies';
-import { PLANT_ABOUT, ZOMBIE_ABOUT } from '../../content/almanac';
+import { ZOMBIE_ABOUT } from '../../content/almanac';
+import { t, tf, plantName, plantAbout, zombieInfo } from '../../content/text';
+import { toggleLang } from '../../core/i18n';
 import { threat } from '../../sim/systems/waves';
 import { PLANT_ICON, initPlantIcons } from '../../render/icons';
 import { createAlmanacPreview, type AlmanacPreview } from '../../render/almanac-preview';
@@ -19,7 +21,7 @@ const plantIds = (() => {
   const order: string[] = [];
   for (const page of PLANT_PAGES) for (const id of page.kinds) if (!order.includes(id)) order.push(id);
   for (const id of Object.keys(PLANT)) if (!order.includes(id)) order.push(id);
-  return order.filter(id => !!PLANT[id] && !!PLANT_ABOUT[id]);
+  return order.filter(id => !!PLANT[id] && !!plantAbout(id));
 })();
 
 const zombieOrder = [
@@ -47,8 +49,7 @@ const selectedPlant = computed(() => PLANT[plantId.value]);
 const selectedZombie = computed(() => ZOMBIE_TYPES[zombieId.value]);
 const selectedIndex = computed(() => Math.max(0, activeIds.value.indexOf(selectedId.value)));
 
-const zombieMeta = (id: string) => ZOMBIE_ABOUT[id] || { name: id.toUpperCase(), desc: '', weak: [] };
-const plantName = (id: string) => PLANT[id]?.name || id.toUpperCase();
+const zombieMeta = (id: string) => zombieInfo(id);
 const currentZombie = computed(() => zombieMeta(zombieId.value));
 const currentWeak = computed(() => currentZombie.value.weak.filter(id => !!PLANT[id]));
 const factor = computed(() => Math.max(1, Math.min(10, threat[zombieId.value] ?? 1)));
@@ -180,12 +181,12 @@ onUnmounted(() => {
             </svg>
           </span>
           <div>
-            <h2 class="al-side-title">ALMANAC</h2>
-            <p class="al-side-sub">GARDEN FIELD GUIDE</p>
+            <h2 class="al-side-title">{{ t('almanacTitle') }}</h2>
+            <p class="al-side-sub">{{ t('almanacSub') }}</p>
           </div>
         </header>
 
-        <div class="al-tabs" role="tablist" aria-label="Almanac category">
+        <div class="al-tabs" role="tablist" :aria-label="t('categoryAria')">
           <button
             type="button"
             role="tab"
@@ -193,7 +194,7 @@ onUnmounted(() => {
             :class="{ on: tab === 'plants' }"
             @click="setTab('plants')"
           >
-            PLANTS <span>{{ plantIds.length }}</span>
+            {{ t('plantsTab') }} <span>{{ plantIds.length }}</span>
           </button>
           <button
             type="button"
@@ -202,11 +203,11 @@ onUnmounted(() => {
             :class="{ on: tab === 'zombies' }"
             @click="setTab('zombies')"
           >
-            ZOMBIES <span>{{ zombieIds.length }}</span>
+            {{ t('zombiesTab') }} <span>{{ zombieIds.length }}</span>
           </button>
         </div>
 
-        <div ref="listRef" class="al-list" role="listbox" :aria-label="tab === 'plants' ? 'All plants' : 'All zombies'">
+        <div ref="listRef" class="al-list" role="listbox" :aria-label="tab === 'plants' ? t('allPlants') : t('allZombies')">
           <button
             v-for="id in activeIds"
             :key="id"
@@ -231,24 +232,32 @@ onUnmounted(() => {
             <span class="al-item-copy">
               <strong>{{ tab === 'plants' ? plantName(id) : zombieMeta(id).name }}</strong>
               <small v-if="tab === 'plants'">
-                {{ PLANT[id].cost }} sun · {{ fmt(PLANT[id].cd) }}s cooldown
+                {{ tf('listSun', { cost: PLANT[id].cost, cd: fmt(PLANT[id].cd) }) }}
               </small>
               <small v-else>
-                HP {{ ZOMBIE_TYPES[id].hp }}<template v-if="ZOMBIE_TYPES[id].armor"> · Armor {{ ZOMBIE_TYPES[id].armor }}</template>
+                {{ tf('listHp', { hp: ZOMBIE_TYPES[id].hp }) }}<template v-if="ZOMBIE_TYPES[id].armor"> · {{ tf('listArmor', { armor: ZOMBIE_TYPES[id].armor }) }}</template>
               </small>
             </span>
-            <span v-if="tab === 'zombies'" class="al-item-badge" :title="`Difficulty factor ${threat[id] ?? 1}`">
+            <span v-if="tab === 'zombies'" class="al-item-badge" :title="tf('threatTip', { n: threat[id] ?? 1 })">
               {{ threat[id] ?? 1 }}
             </span>
           </button>
         </div>
 
         <div class="al-side-foot">
+          <button type="button" class="stage-btn al-back" @click="toggleLang">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />
+              <path d="M3.6 9h16.8M3.6 15h16.8" />
+              <path d="M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9s1.3-6.4 3.9-9Z" />
+            </svg>
+            <span>{{ t('switchLang') }}</span>
+          </button>
           <button type="button" class="stage-btn al-back" @click="emit('close')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path v-for="d in BACK_ICON" :key="d" :d="d" />
             </svg>
-            <span>BACK TO LAWNS</span>
+            <span>{{ t('backToLawns') }}</span>
           </button>
         </div>
       </aside>
@@ -257,13 +266,13 @@ onUnmounted(() => {
         <header class="al-head">
           <div>
             <p class="al-eyebrow">
-              {{ tab === 'plants' ? 'PLANT' : 'ZOMBIE' }} · {{ selectedIndex + 1 }} / {{ activeIds.length }}
+              {{ tab === 'plants' ? t('plantTag') : t('zombieTag') }} · {{ selectedIndex + 1 }} / {{ activeIds.length }}
             </p>
             <h1 class="al-title">
-              {{ tab === 'plants' ? selectedPlant?.name : currentZombie.name }}
+              {{ tab === 'plants' ? plantName(plantId) : currentZombie.name }}
             </h1>
           </div>
-          <button type="button" class="stage-btn al-close" @click="emit('close')">ESC · CLOSE</button>
+          <button type="button" class="stage-btn al-close" @click="emit('close')">{{ t('closeEsc') }}</button>
         </header>
 
         <div ref="stageRef" class="al-stage" :class="tab">
@@ -274,36 +283,36 @@ onUnmounted(() => {
               <path d="M12 3.2c-4.3 0-7.3 2.9-7.3 7 0 2.2.8 3.9 2.3 5.2v4.9h3.1v-2.4h2v2.4h3.1v-4.9c1.5-1.3 2.3-3 2.3-5.2 0-4.1-3-7-7.5-7Z" />
             </svg>
           </div>
-          <span class="al-stage-tag">{{ tab === 'plants' ? 'LIVE PLANT MODEL' : 'LIVE ZOMBIE MODEL' }}</span>
+          <span class="al-stage-tag">{{ tab === 'plants' ? t('livePlant') : t('liveZombie') }}</span>
         </div>
 
         <div class="al-info">
           <div v-if="tab === 'plants' && selectedPlant" class="al-stats">
             <div class="al-stat is-hp">
-              <span>HEALTH</span>
+              <span>{{ t('health') }}</span>
               <strong>{{ selectedPlant.hp }}</strong>
             </div>
             <div class="al-stat is-sun">
-              <span>SUN COST</span>
+              <span>{{ t('sunCost') }}</span>
               <strong>{{ selectedPlant.cost }}</strong>
             </div>
             <div class="al-stat">
-              <span>COOLDOWN</span>
-              <strong>{{ fmt(selectedPlant.cd) }}<em>s</em></strong>
+              <span>{{ t('cooldown') }}</span>
+              <strong>{{ fmt(selectedPlant.cd) }}<em>{{ t('seconds') }}</em></strong>
             </div>
           </div>
 
           <div v-else-if="selectedZombie" class="al-stats">
             <div class="al-stat is-hp">
-              <span>HEALTH</span>
+              <span>{{ t('health') }}</span>
               <strong>{{ selectedZombie.hp }}</strong>
             </div>
             <div class="al-stat">
-              <span>ARMOR</span>
+              <span>{{ t('armor') }}</span>
               <strong>{{ selectedZombie.armor ? selectedZombie.armor : '—' }}</strong>
             </div>
             <div class="al-stat is-threat">
-              <span>DIFFICULTY FACTOR</span>
+              <span>{{ t('difficultyFactor') }}</span>
               <strong>{{ factor }}<em>/10</em></strong>
               <div class="al-pips" aria-hidden="true">
                 <i v-for="n in 10" :key="n" :class="{ on: n <= factor }"></i>
@@ -312,19 +321,19 @@ onUnmounted(() => {
           </div>
 
           <div class="al-about">
-            <h3 class="stage-caption">ABOUT</h3>
-            <p>{{ tab === 'plants' ? (PLANT_ABOUT[plantId] || '') : currentZombie.desc }}</p>
+            <h3 class="stage-caption">{{ t('about') }}</h3>
+            <p>{{ tab === 'plants' ? plantAbout(plantId) : currentZombie.desc }}</p>
           </div>
 
           <div v-if="tab === 'zombies'" class="al-weak">
-            <h3 class="stage-caption">WEAKNESS PLANTS</h3>
+            <h3 class="stage-caption">{{ t('weaknessPlants') }}</h3>
             <div class="al-weak-list">
               <button
                 v-for="wid in currentWeak"
                 :key="wid"
                 type="button"
                 class="al-weak-chip"
-                :title="`View ${plantName(wid)}`"
+                :title="tf('viewPlant', { name: plantName(wid) })"
                 @click="goPlant(wid)"
               >
                 <span class="al-weak-icon">
@@ -595,6 +604,9 @@ onUnmounted(() => {
 }
 
 .al-side-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   flex: none;
   margin-top: 10px;
   padding-top: 12px;

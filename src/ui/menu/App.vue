@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue';
 import {
-  menuState, startLevel, toggleMute, refreshMenu, openAlmanac, closeAlmanac,
+  menuState, startLevel, toggleMute, refreshMenu, openAlmanac, closeAlmanac, toggleSandbox,
 } from '../../app/menu-state';
 import { LEVELS } from '../../content/levels';
 import { maxWaveFor } from '../../core/config';
 import type { LevelDef } from '../../core/types';
+import { toggleLang } from '../../core/i18n';
+import { t, tf, levelNameText, levelTitle, menuCard, difficultyText } from '../../content/text';
 import GlassSplit from '../components/GlassSplit.vue';
 import GlassRow from '../components/GlassRow.vue';
 import Almanac from './Almanac.vue';
@@ -19,102 +21,53 @@ interface Card {
   icon: string[];
 }
 
-const cards: Card[] = [
-  {
-    key: 'day',
-    blurb: 'A sunlit lawn. Peashooters, wall-nuts and a very hungry chomper.',
-    roster: 'Walkers, coneheads, buckets pole vaulters and torch bearers.',
-    page: 'P1 · Day plants. Every seed page stays available.',
-    icon: [
-      'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6',
-      'M12 2.6v2.1', 'M12 19.3v2.1',
-      'M4.8 4.8l1.5 1.5', 'M17.7 17.7l1.5 1.5',
-      'M2.6 12h2.1', 'M19.3 12h2.1',
-      'M4.8 19.2l1.5-1.5', 'M17.7 6.3l1.5-1.5',
-    ],
-  },
-  {
-    key: 'night',
-    blurb: 'Moonlight, mushrooms and gravestones. The dead bring readers and screen doors.',
-    roster: 'Skeletons, jackals, necromancers, football and dance crews.',
-    page: 'P2 · Mushrooms. Every seed page stays available.',
-    icon: [
-      'M20.7 14.3A8.7 8.7 0 0 1 9.7 3.3a8.7 8.7 0 1 0 11 11Z',
-      'M16.4 4.1l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4Z',
-    ],
-  },
-  {
-    key: 'egypt',
-    blurb: 'Sand, pyramids and linen-wrapped walkers. The pults arc over the front line.',
-    roster: 'Mummies, jackals, necromancers, sun thieves and armored pharaohs.',
-    page: 'P3 · Use returning boomerangs against the stone wall that arrives on wave 5.',
-    icon: [
-      'M12 3.4 20.8 20.3H3.2L12 3.4Z',
-      'M8.7 12.9h6.6',
-      'M12 12.9v7.4',
-    ],
-  },
-  {
-    key: 'pool',
-    blurb: 'A still backyard pool. Lily pads turn the open water into plantable ground; the uninvited guests bring their own swim rings.',
-    roster: 'Newspapers on wave 8, ice crawlers on 9, brick helmets and dancers on 11, giants on 13.',
-    page: 'P4 · Pool plants: lily pads, squash, three-peater, tall-nut, kelp, jalapeño and torchwood.',
-    icon: [
-      'M3 15.5c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
-      'M3 19c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
-      'M12 12.2c1.8-2.8 5.2-3.4 8-1.8-1.8 2.8-5.2 3.4-8 1.8Z',
-      'M12 12.2C10.2 9.4 6.8 8.8 4 10.4c1.8 2.8 5.2 3.4 8 1.8Z',
-    ],
-  },
-  {
-    key: 'harbor',
-    blurb: 'Two ships, six boarding lanes. Plant on either deck. Open sea cannot support even a lily pad.',
-    roster: 'Barrel helmets join the boarders on wave 11. Shark-carrying giants arrive on wave 13.',
-    page: 'P5 · Harbor plants. The first ten columns are your ship.',
-    icon: [
-      'M3 15h18l-3 4H6l-3-4Z',
-      'M11 15V3l-7 9h7M14 5l6 7h-6V5Z',
-      'M3 21q2 1 4 0t4 0t4 0t4 0',
-    ],
-  },
-  {
-    key: 'west',
-    blurb: 'Drag loaded carts along the tracks to switch lanes. Bare rails cannot be planted.',
-    roster: 'Torches on wave 6, gunslingers and bulls on 9, cart helmets on 11 and giants on 13.',
-    page: 'P6 · Frontier plants. Chain lightning through a flock or freeze a crowded lane.',
-    icon: ['M10 21V6a2 2 0 0 1 4 0v7h3V9a2 2 0 0 1 4 0v5q0 3-3 3h-4v4M10 15H6q-3 0-3-3V8a2 2 0 1 1 4 0v3h3M6 21h12'],
-  },
-  {
-    key: 'poolnight',
-    blurb: 'The pool after sundown. Mushrooms hold the banks while balloons, jesters and knights cross the water.',
-    roster: 'Balloons on wave 4, jesters on 5, pogo riders on 6, footballs on 7, dancers and knights on 9, lancers on 11.',
-    page: 'P7 · Night pool plants: sun-shroom, lily pad, puff-shroom, sea-shroom, plantern, cactus, blover, starfruit, pumpkin, magnet-shroom and kelp.',
-    icon: [
-      'M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z',
-      'M3 18.2c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4',
-      'M3 21.4c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4',
-    ],
-  },
-  {
-    key: 'roof',
-    blurb: 'A steep tiled rooftop. Flat shots break against the stepped slope, so lobbed pults and flower pots rule the tiles.',
-    roster: 'Ladders on wave 5, jesters and umbrella gentlemen on 6, footballs on 7, bungee jumpers on 8, basketball carts and giants on 10, pole vaulters on 12.',
-    page: 'P8 · Roof plants: sunflower, flower pot, cabbage-pult, kernel-pult, melon-pult, winter melon, cherry bomb, starfruit, bonk choy, wall-nut, jalapeño, ice-shroom, magnet-shroom, umbrella leaf, garlic, squash and potato mine.',
-    icon: [
-      'M2.5 11.5 12 4l9.5 7.5',
-      'M5 11v8h14v-8',
-      'M9 19v-5h6v5',
-      'M3 7.5h18',
-    ],
-  },
-  {
-    key: 'music',
-    blurb: 'Take the neon dance floor under the city lights. Watch the wings for the next act.',
-    roster: 'Pole vaulters on wave 4, dancers on 5 and football players on 7.',
-    page: 'P1 · Day plants. Plant directly on the dance floor.',
-    icon: ['M9 17V5l12-3v13M9 9l12-3', 'M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0'],
-  },
+// Icon paths stay aligned with LEVELS order: day, night, egypt, pool, harbor, west, poolnight, roof, music.
+const CARD_ICONS: string[][] = [
+  [
+    'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6',
+    'M12 2.6v2.1', 'M12 19.3v2.1',
+    'M4.8 4.8l1.5 1.5', 'M17.7 17.7l1.5 1.5',
+    'M2.6 12h2.1', 'M19.3 12h2.1',
+    'M4.8 19.2l1.5-1.5', 'M17.7 6.3l1.5-1.5',
+  ],
+  [
+    'M20.7 14.3A8.7 8.7 0 0 1 9.7 3.3a8.7 8.7 0 1 0 11 11Z',
+    'M16.4 4.1l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4Z',
+  ],
+  [
+    'M12 3.4 20.8 20.3H3.2L12 3.4Z',
+    'M8.7 12.9h6.6',
+    'M12 12.9v7.4',
+  ],
+  [
+    'M3 15.5c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
+    'M3 19c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.4 1.6',
+    'M12 12.2c1.8-2.8 5.2-3.4 8-1.8-1.8 2.8-5.2 3.4-8 1.8Z',
+    'M12 12.2C10.2 9.4 6.8 8.8 4 10.4c1.8 2.8 5.2 3.4 8 1.8Z',
+  ],
+  [
+    'M3 15h18l-3 4H6l-3-4Z',
+    'M11 15V3l-7 9h7M14 5l6 7h-6V5Z',
+    'M3 21q2 1 4 0t4 0t4 0t4 0',
+  ],
+  ['M10 21V6a2 2 0 0 1 4 0v7h3V9a2 2 0 0 1 4 0v5q0 3-3 3h-4v4M10 15H6q-3 0-3-3V8a2 2 0 1 1 4 0v3h3M6 21h12'],
+  [
+    'M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z',
+    'M3 18.2c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4',
+    'M3 21.4c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4',
+  ],
+  [
+    'M2.5 11.5 12 4l9.5 7.5',
+    'M5 11v8h14v-8',
+    'M9 19v-5h6v5',
+    'M3 7.5h18',
+  ],
+  ['M9 17V5l12-3v13M9 9l12-3', 'M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0'],
 ];
+
+const cards = computed<Card[]>(() =>
+  LEVELS.map((lv, i) => ({ key: lv.key, ...menuCard(i), icon: CARD_ICONS[i] || [] })),
+);
 
 const ICONS = {
   sprout: [
@@ -138,16 +91,33 @@ const ICONS = {
     'M4 5.5c2.6-.9 5.3-.9 8 .5 2.7-1.4 5.4-1.4 8-.5v12c-2.6-.9-5.3-.9-8 .5-2.7-1.4-5.4-1.4-8-.5v-12Z',
     'M12 6v12',
   ],
+  lang: [
+    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
+    'M3.6 9h16.8', 'M3.6 15h16.8',
+    'M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9s1.3-6.4 3.9-9Z',
+  ],
+  sandbox: [
+    'M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z',
+    'M4 8.5 12 13l8-4.5',
+    'M12 13v7',
+  ],
 };
 
 const selected = computed<LevelDef>(() => LEVELS[menuState.level] || LEVELS[0]);
-const card = computed<Card>(() => cards[menuState.level] || cards[0]);
+const card = computed<Card>(() => cards.value[menuState.level] || cards.value[0]);
 const best = computed(() => menuState.best[menuState.level] || 0);
 const waveCount = computed(() => maxWaveFor(menuState.level));
 const bestPct = computed(() => Math.min(100, Math.max(0, Math.round((best.value / waveCount.value) * 100))));
-const bestDesc = computed(() =>
-  best.value ? 'Your best run on this lawn so far.' : 'No run recorded on this lawn yet.',
-);
+const bestDesc = computed(() => t(best.value ? 'bestHas' : 'bestNone'));
+const startLabel = computed(() => {
+  const key = selected.value.key;
+  return key === 'harbor' ? t('startHarbor')
+    : key === 'west' ? t('startWest')
+    : key === 'poolnight' ? t('startPoolnight')
+    : key === 'roof' ? t('startRoof')
+    : key === 'music' ? t('startMusic')
+    : t('startLawn');
+});
 
 function pick(i: number) {
   menuState.level = i;
@@ -180,15 +150,33 @@ refreshMenu();
   <div v-if="menuState.open" class="lw-menu glass-stage">
     <Almanac v-if="menuState.almanac" @close="closeAlmanac" />
     <div v-else class="lw-shell">
-      <GlassSplit :title="selected.title" :subtitle="card.blurb" fill>
+      <GlassSplit :title="levelTitle(menuState.level)" :subtitle="card.blurb" fill>
         <template #actions>
+          <button
+            type="button"
+            class="stage-chip lw-sandbox"
+            :aria-pressed="menuState.sandbox"
+            :title="t('sandboxTip')"
+            @click="toggleSandbox"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path v-for="d in ICONS.sandbox" :key="d" :d="d" />
+            </svg>
+            <span>{{ t('sandbox') }}</span>
+          </button>
+          <button type="button" class="stage-btn lw-lang-btn lw-lang" @click="toggleLang">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path v-for="d in ICONS.lang" :key="d" :d="d" />
+            </svg>
+            <span>{{ t('switchLang') }}</span>
+          </button>
           <button type="button" class="stage-btn lw-almanac-btn" @click="openAlmanac">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path v-for="d in ICONS.almanac" :key="d" :d="d" />
             </svg>
-            <span>ALMANAC</span>
+            <span>{{ t('almanac') }}</span>
           </button>
-          <span class="stage-chip lw-status"><i></i>READY</span>
+          <span class="stage-chip lw-status"><i></i>{{ t('ready') }}</span>
         </template>
 
         <template #index>
@@ -200,10 +188,10 @@ refreshMenu();
             </span>
             <span class="lw-wordmark">LAWN<span>WATCH</span></span>
           </h2>
-          <p class="lw-kicker">A TINY 3D GARDEN DEFENCE</p>
+          <p class="lw-kicker">{{ t('kicker') }}</p>
 
-          <nav class="lw-nav" aria-label="Choose a lawn">
-            <p class="stage-caption">LAWNS</p>
+          <nav class="lw-nav" :aria-label="t('chooseLawn')">
+            <p class="stage-caption">{{ t('lawns') }}</p>
             <button
               v-for="(item, i) in cards"
               :key="item.key"
@@ -218,12 +206,12 @@ refreshMenu();
                 </svg>
               </span>
               <span class="lw-nav-copy">
-                <span class="lw-nav-name">{{ LEVELS[i].name }}</span>
-                <span class="lw-nav-sub">{{ LEVELS[i].title }}</span>
+                <span class="lw-nav-name">{{ levelNameText(i) }}</span>
+                <span class="lw-nav-sub">{{ levelTitle(i) }}</span>
               </span>
               <span class="lw-nav-best">
                 <b>{{ menuState.best[i] || 0 }}</b>
-                <small>BEST</small>
+                <small>{{ t('best') }}</small>
               </span>
             </button>
           </nav>
@@ -238,7 +226,7 @@ refreshMenu();
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path v-for="d in (menuState.muted ? ICONS.muted : ICONS.volume)" :key="d" :d="d" />
               </svg>
-              <span>{{ menuState.muted ? 'SOUND OFF' : 'SOUND ON' }}</span>
+              <span>{{ menuState.muted ? t('soundOff') : t('soundOn') }}</span>
               <i class="lw-dot" :class="{ off: menuState.muted }"></i>
             </button>
             <p class="lw-version">THREE.JS · TYPESCRIPT · VUE 3</p>
@@ -248,21 +236,21 @@ refreshMenu();
         <div class="lw-body">
           <div class="lw-body-scroll">
             <section class="lw-section">
-              <h3 class="stage-caption">BRIEFING</h3>
+              <h3 class="stage-caption">{{ t('briefing') }}</h3>
               <div class="stage-list">
-                <GlassRow title="The horde" :desc="card.roster" />
-                <GlassRow title="Your garden" :desc="card.page" />
-                <GlassRow title="The job" :desc="selected.key === 'harbor' ? `Defend your ship for ${waveCount} waves.` : `Survive ${waveCount} waves and keep the house standing.`" />
+                <GlassRow :title="t('horde')" :desc="card.roster" />
+                <GlassRow :title="t('garden')" :desc="card.page" />
+                <GlassRow :title="t('job')" :desc="selected.key === 'harbor' ? tf('jobHarbor', { n: waveCount }) : tf('jobDefault', { n: waveCount })" />
               </div>
             </section>
 
             <section class="lw-section">
-              <h3 class="stage-caption">BEST RECORD</h3>
+              <h3 class="stage-caption">{{ t('bestRecord') }}</h3>
               <div class="stage-list">
-                <GlassRow title="This lawn" :desc="bestDesc" stack>
+                <GlassRow :title="t('thisLawn')" :desc="bestDesc" stack>
                   <div class="lw-record">
                     <div class="lw-record-head">
-                      <span>WAVE {{ best }} / {{ waveCount }}</span>
+                      <span>{{ tf('waveOf', { a: best, b: waveCount }) }}</span>
                       <span class="lw-record-pct">{{ bestPct }}%</span>
                     </div>
                     <div class="lw-track" aria-hidden="true">
@@ -275,9 +263,9 @@ refreshMenu();
           </div>
 
           <div class="lw-enter">
-          <div class="lw-difficulty" role="group" aria-label="Difficulty">
+          <div class="lw-difficulty" role="group" :aria-label="t('difficultyAria')">
             <button v-for="mode in difficulties" :key="mode" type="button"
-              :aria-pressed="mode === menuState.difficulty" @click="menuState.difficulty = mode">{{ mode.toUpperCase() }}</button>
+              :aria-pressed="mode === menuState.difficulty" @click="menuState.difficulty = mode">{{ difficultyText(mode) }}</button>
           </div>
           <button
             type="button"
@@ -290,15 +278,15 @@ refreshMenu();
               </svg>
             </span>
             <span class="lw-start-copy">
-              <strong>{{ selected.key === 'harbor' ? 'BOARD THE SHIP' : selected.key === 'west' ? 'RIDE INTO TOWN' : selected.key === 'poolnight' ? 'ENTER THE NIGHT POOL' : selected.key === 'roof' ? 'CLIMB THE ROOF' : selected.key === 'music' ? 'TAKE THE STAGE' : 'ENTER THE LAWN' }}</strong>
-              <small>{{ selected.name }} · {{ waveCount }} WAVES</small>
+              <strong>{{ startLabel }}</strong>
+              <small>{{ tf('startSub', { name: levelNameText(menuState.level), n: waveCount }) }}</small>
             </span>
             <svg class="lw-start-arrow" viewBox="0 0 24 24" aria-hidden="true">
               <path v-for="d in ICONS.arrow" :key="d" :d="d" />
             </svg>
           </button>
           <p class="lw-note">
-            Click a seed packet, then a lawn tile. Suns fall from the sky; click them.
+            {{ t('menuNote') }}
           </p>
           </div>
         </div>
@@ -525,7 +513,8 @@ refreshMenu();
 
 /* ── Main pane ────────────────────────────────────────────── */
 
-.lw-almanac-btn {
+.lw-almanac-btn,
+.lw-lang-btn {
   flex: none;
   gap: 7px;
   padding: 6px 12px;
@@ -536,7 +525,8 @@ refreshMenu();
   letter-spacing: 0.12em;
 }
 
-.lw-almanac-btn svg {
+.lw-almanac-btn svg,
+.lw-lang-btn svg {
   width: 15px;
   height: 15px;
 }
@@ -568,6 +558,28 @@ refreshMenu();
   border-radius: 50%;
   background: #8fd694;
   box-shadow: 0 0 7px rgba(143, 214, 148, 0.7);
+}
+
+.lw-sandbox {
+  flex: none;
+  gap: 6px;
+  padding: 5px 10px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.lw-sandbox svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.lw-sandbox[aria-pressed="true"] {
+  color: var(--stage-accent);
+  border-color: var(--stage-accent);
+  background: rgba(232, 176, 74, 0.16);
 }
 
 .lw-section {
@@ -799,6 +811,15 @@ refreshMenu();
 @media (max-width: 560px) {
   .lw-status {
     display: none;
+  }
+
+  :deep(.gs-head) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  :deep(.gs-head-copy) {
+    flex: 1 1 100%;
   }
 }
 

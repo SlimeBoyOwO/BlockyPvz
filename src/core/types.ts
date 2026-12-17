@@ -490,6 +490,10 @@ export interface GameState {
   /** Seconds of remaining blover fog clear, and elapsed fog return timer. */
   fogClear: number;
   fogReturn: number;
+  /** Sandbox mode unlocks next wave, infinite sun, no cooldown and free seed pages. */
+  sandbox: boolean;
+  /** Sandbox toggle: planting ignores card cooldowns. */
+  noCool: boolean;
 }
 
 // ---------------------------------------------------------------------------

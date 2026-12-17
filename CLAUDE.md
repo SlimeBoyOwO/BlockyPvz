@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Lawnwatch 是 TypeScript、Vue 3、Three.js 和 Web Audio 构建的 3D 塔防游戏。交付目标是一个能通过 `file://` 打开的离线 HTML，运行时不依赖服务器或外部资源。
 
-- 游戏内可见文案统一使用英文。内部模型名称、开发文档可以使用中文。
+- 游戏内可见文案支持中文/英文，默认中文。语言状态在 `src/core/i18n.ts`（`localStorage` 键 `lawnwatch.lang`，hash `#lang=en` 或 `#lang=zh` 可临时覆盖），菜单、图鉴和 HUD 工具条都有切换按钮。所有双语展示文案集中在 `src/content/text.ts`，通过 `t/tf/plantName/zombieInfo/levelNameText/waveText` 等读取；内容定义中的英文 `name` 保留为内部标识（模型、测试 API 仍使用英文），不要直接把 `LEVELS[].name`、`PLANT[].name` 当显示文案。新增界面文案或植物/僵尸/世界介绍时同步补充中英文两套。
+- HUD 的 `PX` 位图字体只有拉丁字形，`PX.draw/PX.width` 会把 CJK 字符交给系统字体渲染，字号和宽度仍以 7 单位像素格为单位；不要再单独写一套按字符数估算宽度的逻辑。
 - 用户偏好定向读取源码、控制 token 开销。避免读取完整生成模型数据、压缩 HTML 或无关文件。
 - `README.md` 和 `ARCHITECTURE.md` 可帮助了解最初的架构，但其中世界数量、植物数值、快捷键、刷怪方式存在旧描述。修改前以当前源码为准。
 - 修改源文件后通过构建更新根目录 `index.html`，不要直接编辑内联压缩产物。
@@ -35,6 +36,8 @@ python -m playwright install chromium
 测试直接加载已构建的 `index.html`，不会自动重新构建源码。修改游戏后先构建，再运行相关测试。单个测试就是一个 Python 脚本。
 
 ```bash
+python tools/test_i18n.py           # 默认中文、中英切换、持久化、图鉴与 HUD 文案
+python tools/test_sandbox.py        # 沙盒模式锁定/解锁、无冷却、无限阳光、下一波、卡组选择
 python tools/test_wave_mix.py       # 七个世界、四档难度的怪物池、预算和波次
 python tools/test_west.py           # 西部入场、快捷键、植物和特殊僵尸
 python tools/test_west_carts.py     # 实际鼠标拖车、轨道限制、植物换行、左轮攻击
@@ -44,7 +47,7 @@ python tools/test_world_units.py    # 白天怪物池、舞王、太阳神、泳
 python tools/test_poolnight.py      # 泳池黑夜 15 波、七个新植物、五个新僵尸
 ```
 
-`tools/test_interact.py`、`test_roster.py`、`test_night.py`、`test_more.py`、`test_egypt.py`、`test_pool.py`、`test_studio.py` 是较早的测试，其中可能保留旧布局或旧平衡假设，失败时先确认断言是否仍符合当前需求。
+`tools/test_interact.py`、`test_roster.py`、`test_night.py`、`test_more.py`、`test_egypt.py`、`test_pool.py`、`test_studio.py` 是较早的测试，其中可能保留旧布局或旧平衡假设，失败时先确认断言是否仍符合当前需求（例如 `test_poolnight.py` 仍断言 `LEVELS.length===8`，当前为 9 个世界）。
 
 ### 浏览器测试入口
 
@@ -54,7 +57,7 @@ python tools/test_poolnight.py      # 泳池黑夜 15 波、七个新植物、�
 - 推荐启动方式见 `tools/test_west_carts.py`，使用 `chromium.launch(channel='chromium')`。
 - 等待 `window.__pvz?.R.renderer.info.render.frame > 3` 后再操作。
 
-`app/boot.ts` 安装 `window.__pvz`，提供 `G`、`R`、`CAM`、`UI`、`PLANT`、`ZOMBIE_TYPES`、`LEVELS`、`newGame`、`tick`、`spawnZombie`、`hitZombie`、菜单操作等。视图访问方式是 `__pvz.view.plant(p)`、`__pvz.view.zombie(z)`。
+`app/boot.ts` 安装 `window.__pvz`，提供 `G`、`R`、`CAM`、`UI`、`PLANT`、`ZOMBIE_TYPES`、`LEVELS`、`newGame`、`tick`、`spawnZombie`、`hitZombie`、菜单操作、`lang.get/set/toggle` 等。断言英文界面文字的测试用 `#lang=en` 进入；默认中文时 `UI.U.msg.text` 等会是中文。视图访问方式是 `__pvz.view.plant(p)`、`__pvz.view.zombie(z)`。
 
 `plantAt()` 是测试便利函数，会补充资源和清除相应种植冷却。验证实际费用、冷却或输入时使用 `selectSeed` + `tryPlant` 或真实鼠标事件。`tick(n, dt=1/30)` 直接执行 `gameStep`，会绕过浏览器主循环的暂停判断，暂停测试必须使用实际按键和浏览器时间。
 
@@ -166,7 +169,7 @@ waveBudget = Math.round(hardBudget[level][wave - 1] * multiplier[difficulty] / 1
 唯一的卡片顺序来源是 `content/plants/index.ts:PLANT_PAGES`，`CARD_PAGES` 是兼容别名。`PlantDef.page` 是植物元数据，不会单独将植物加入卡组。`pageFor()` 查找植物出现的第一个卡页。
 
 - 修改世界卡组时编辑对应 `kinds` 数组，不要因此从全局 `PLANT` 删除定义。
-- 所有卡页都可通过 Tab 切换，世界决定默认页。
+- 普通模式固定使用世界默认卡页；只有沙盒模式（主菜单右上角切换，或 hash `#sandbox`）可用 Tab 循环或点击左上角卡组牌打开选择面板自由切换卡页。
 - HUD 使用 `1234qwerasdfzxcv` 顺序绑定16个植物快捷键，铲子另占最后一个槽。替换植物保留位置即可保留快捷键。超过16种时需要同时设计额外快捷键和布局。
 - 当前西部 `sniper` 取代 `bonk`，埃及包含 `boomerang`。卡面、成本和 cooldown 都读取植物定义，不需要在 HUD 再维护一套。
 
@@ -179,7 +182,7 @@ waveBudget = Math.round(hardBudget[level][wave - 1] * multiplier[difficulty] / 1
 - 菜单是 `ui/menu/App.vue`，响应式状态在 `app/menu-state.ts`。共享视觉样式位于 `ui/glass.css`，组件包括 `GlassSplit.vue`、`GlassRow.vue`。
 - 全局层级在 `src/style.css`。`#hud` 设为 `pointer-events: none`，战斗输入由 window 上的监听器接收。HUD坐标使用设备像素，鼠标位置乘 `R.dpr`，Playwright点击时需除回去。
 - 卡图读取 `PLANT_ICON.cvs[kind]`，全局数值读取定义/`G`。英文位图字体 `PX` 适合战斗提示，不能直接用于任意中文字形。
-- 当前主工具条含音乐、无限阳光、下一波和相机操作。更改工具条宽度后检查卡组、波次牌和难度徽标的响应式重叠。
+- 当前主工具条含相机、视角旋转、下一波、无限阳光、无冷却（`CD`）、音乐和语言按钮。下一波、无限阳光、无冷却和卡组切换受沙盒模式限制：`G.sandbox` 为假时显示为禁用，点击无效并触发 `deny()`；`G.noCool` 开启时 `tryPlant()` 不检查也不写入 `G.cool`。沙盒模式在 `menu-state.ts:menuState.sandbox` 选择，进入关卡时写入 `G.sandbox`，`newGame()` 重开保留该状态。更改工具条宽度后检查卡组、波次牌、沙盒/难度徽标的响应式重叠。
 
 ### 图鉴扩展建议，当前尚未实现
 

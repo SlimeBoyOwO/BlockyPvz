@@ -42,6 +42,8 @@ export function makeState(): GameState {
     sandT: 0,
     fogClear: 0,
     fogReturn: FOG_RETURN_TIME,
+    sandbox: false,
+    noCool: false,
   };
 }
 
@@ -67,6 +69,7 @@ export function resetState(level: number): void {
   G.phase = 'play';
   G.phaseT = 0;
   G.savedSun = undefined;
+  G.noCool = false;
   G.sun = 150;
   G.wave = 0;
   G.kills = 0;

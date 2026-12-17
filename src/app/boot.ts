@@ -31,6 +31,8 @@ import { gameStep } from './game';
 import { lawnDefended } from '../sim/rules';
 import { HOOKS } from './hooks';
 import { menuState, hideMenu, showMenu, startLevel, openAlmanac, closeAlmanac } from './menu-state';
+import { specialTitle } from '../content/text';
+import { getLang, setLang, toggleLang } from '../core/i18n';
 
 let started = false;
 
@@ -74,11 +76,12 @@ export function boot() {
   for (const k in PLANT) G.cool[k] = 0;
   G.best = loadBest(0);
   sim.events.on('wave:start', e => HOOKS.bannerForWave(G.level, e.wave));
-  sim.events.on('special:start', e => HOOKS.bannerWarning(e.title, 2.35));
+  sim.events.on('special:start', e => HOOKS.bannerWarning(specialTitle(e.id, e.title), 2.35));
   sim.events.on('sun:collected', e => HOOKS.sunFly(e.x, e.y, e.z, e.value));
 
   const level = HASH.egypt ? 2 : HASH.night ? 1 : HASH.poolnight ? 6 : HASH.pool ? 3 : HASH.harbor ? 4 : HASH.west ? 5 : HASH.roof ? 7 : HASH.music ? 8 : 0;
   newGame(level, false);
+  G.sandbox = !!HASH.sandbox;
 
   if (R.dw < R.dh * 0.85) {
     CAM.elev = (54 * Math.PI) / 180;
@@ -204,6 +207,7 @@ function installTestApi(sim: SimRuntime, view: GameView) {
       show: showMenu, hide: hideMenu, start: startLevel, state: menuState,
       openAlmanac, closeAlmanac,
     },
+    lang: { get: getLang, set: setLang, toggle: toggleLang },
     view: {
       plant(p: any) { return view.plants.get(p.id); },
       zombie(z: any) { return view.zombies.get(z.id); },

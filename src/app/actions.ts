@@ -140,12 +140,12 @@ export function tryPlant(row: number, col: number): boolean {
     HOOKS.deny();
     return false;
   }
-  if (G.sun < def.cost || G.cool[kind] > 0) {
+  if (G.sun < def.cost || (!G.noCool && G.cool[kind] > 0)) {
     HOOKS.deny();
     return false;
   }
   if (G.savedSun === undefined) G.sun -= def.cost;
-  G.cool[kind] = def.cd;
+  if (!G.noCool) G.cool[kind] = def.cd;
   const top = carrier?.rider || cell;
   if (kind === 'pumpkin') {
     // A shell is not a separate entity: it wraps the plant already in the cell.

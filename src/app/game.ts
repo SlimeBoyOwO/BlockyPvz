@@ -3,6 +3,7 @@ import { LAWN } from '../core/config';
 import { frr } from '../core/rng';
 import { COL } from '../core/palette';
 import { LEVELS } from '../content/levels';
+import { levelRise } from '../content/text';
 import { SH } from '../render/state';
 import { WORLD, setLevelLook, worldRise, updateWorldTransition } from '../render/world';
 import { updateFX, fxPart } from '../render/gfx';
@@ -39,7 +40,7 @@ export function updateGame(dt: number) {
       G.phase = 'rise';
       G.phaseT = 0;
       worldRise();
-      HOOKS.banner(LEVELS[G.level]?.rise || 'DAWN', 3.0, true);
+      HOOKS.banner(levelRise(G.level), 3.0, true);
       sfx('rise');
     } else if (G.phase === 'rise' && ev === 'riseDone') {
       G.phase = 'ready';

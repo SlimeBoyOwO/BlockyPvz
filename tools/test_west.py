@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.add_init_script('''window.cues=new Set();const proto=CanvasRenderingContext2D.prototype,draw=proto.fillText;
       proto.fillText=function(s,...args){if(['READY','SET','PLANT!'].includes(s))cues.add(s);return draw.call(this,s,...args)}''')
-    p.goto(Path('index.html').resolve().as_uri())
+    p.goto(Path('index.html').resolve().as_uri() + '#lang=en')
     p.wait_for_function('window.__pvz?.R.renderer.info.render.frame>3')
     p.get_by_text('DUSTY FRONTIER',exact=False).first.click()
     p.locator('.lw-start').click()

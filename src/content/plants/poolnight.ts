@@ -73,8 +73,8 @@ export const plantern: PlantDef = {
 export const cactus: PlantDef = {
   id: "cactus",
   name: "CACTUS",
-  cost: 125,
-  cd: 7.5,
+  cost: 225,
+  cd: 5,
   hp: 300,
   page: 6,
   model: "cactus",
@@ -224,7 +224,7 @@ export const pumpkin: PlantDef = {
   id: "pumpkin",
   name: "PUMPKIN",
   cost: 125,
-  cd: 7.5,
+  cd: 30,
   hp: 4000,
   page: 6,
   model: "pumpkin",
@@ -310,7 +310,11 @@ export const magnemush: PlantDef = {
       const sy = plantSurfaceY(ctx.state.level, p.col, p.pad?.kind);
       const zy = roofHeightAt(ctx.state.level, best ? best.x : placed!.x);
       const tx = best ? best.x : placed!.x,
-        ty = best ? zy + 1.15 : plantSurfaceY(ctx.state.level, placed!.col, placed!.pad?.kind) + 1.1,
+        ty =
+          best ?
+            zy + 1.15
+          : plantSurfaceY(ctx.state.level, placed!.col, placed!.pad?.kind) +
+            1.1,
         tz = best ? best.z : placed!.z;
       p.magnetHold = {
         zombieType: pull === "armor" ? best!.type : pull,
@@ -363,9 +367,19 @@ export const magnemush: PlantDef = {
         const z = best!;
         z.umbrellaCharges = 0;
         z.umbrellaOpenAt = undefined;
-        ctx.fx.burst(z.x, zy + 1.1, z.z, 10, [0.14, 0.15, 0.19], 2.2, 0.09, 0.55, {
-          grav: 5,
-        });
+        ctx.fx.burst(
+          z.x,
+          zy + 1.1,
+          z.z,
+          10,
+          [0.14, 0.15, 0.19],
+          2.2,
+          0.09,
+          0.55,
+          {
+            grav: 5,
+          },
+        );
         ctx.sfx("clank");
       } else {
         ctx.breakArmor(best!);

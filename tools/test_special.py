@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1440, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(Path('index.html').resolve().as_uri() + '#nomenu')
+    page.goto(Path('index.html').resolve().as_uri() + '#nomenu&lang=en')
     page.wait_for_function('window.__pvz?.R.renderer.info.render.frame>3')
     print(page.evaluate('''()=>{
       const {G,newGame,tick,UI,LAWN}=__pvz;

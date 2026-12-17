@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text[:180]) if m.type == 'error' or 'MC model failed' in m.text else None)
-    page.goto(Path('index.html').resolve().as_uri() + '#harbor')
+    page.goto(Path('index.html').resolve().as_uri() + '#harbor&lang=en')
     page.wait_for_function('window.__pvz && __pvz.R.renderer.info.render.frame>4')
     page.evaluate('''()=>{
       const {G,newGame,tick,plantAt,spawnZombie,fireLob}=__pvz;
